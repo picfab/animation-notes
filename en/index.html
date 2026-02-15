@@ -271,8 +271,18 @@ h1 {
       · <a href="https://caniuse.com/prefers-reduced-motion">prefers-reduced-motion</a>
     </p>
     <p style="margin-top:8px;">
-      Browser support: Chrome 115+, Firefox 110+, Safari 18.4+ (ScrollTimeline/ViewTimeline)
+      Browser support: Chrome 115+, Safari 18.4+ (ScrollTimeline/ViewTimeline).
+      <strong style="color:#f87171;">Firefox does not support</strong> ScrollTimeline / ViewTimeline natively (behind a flag).
     </p>
+    <p style="margin-top:8px;">
+      Polyfill: <a href="https://github.com/flackr/scroll-timeline">flackr/scroll-timeline</a>
+      · <a href="https://www.npmjs.com/package/scroll-timeline-polyfill">npm: scroll-timeline-polyfill</a>
+    </p>
+    <pre style="background:#111;border:1px solid #333;border-radius:8px;padding:12px 16px;font-size:12px;color:#86efac;margin-top:8px;line-height:1.6;overflow-x:auto;"><span style="color:#999;">// npm install scroll-timeline-polyfill</span>
+import 'scroll-timeline-polyfill';
+
+<span style="color:#999;">// or via CDN (no bundler)</span>
+&lt;script src="https://flackr.github.io/scroll-timeline/dist/scroll-timeline.js"&gt;&lt;/script&gt;</pre>
   </div>
 </div>
 
