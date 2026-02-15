@@ -195,25 +195,25 @@ pre.code .mid { color: #fbbf24; }
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;">
       <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
         <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">macOS</div>
-        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+        <div style="font-size:12px;color:#bbb;line-height:1.6;">
           Réglages Système → Accessibilité → Affichage → <strong style="color:#c4b5fd;">Réduire les animations</strong>
         </div>
       </div>
       <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
         <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">Windows</div>
-        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+        <div style="font-size:12px;color:#bbb;line-height:1.6;">
           Paramètres → Accessibilité → Effets visuels → <strong style="color:#c4b5fd;">Effets d'animation</strong> (désactiver)
         </div>
       </div>
       <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
         <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">iOS</div>
-        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+        <div style="font-size:12px;color:#bbb;line-height:1.6;">
           Réglages → Accessibilité → Mouvement → <strong style="color:#c4b5fd;">Réduire les animations</strong>
         </div>
       </div>
       <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
         <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">Android</div>
-        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+        <div style="font-size:12px;color:#bbb;line-height:1.6;">
           Paramètres → Accessibilité → <strong style="color:#c4b5fd;">Supprimer les animations</strong>
         </div>
       </div>
@@ -410,7 +410,7 @@ function animateElement(el) {
     <div class="demo-area" id="demoSpinner">
       <div style="display:flex;align-items:center;gap:16px;">
         <div id="spinnerEl" style="width:32px;height:32px;border:3px solid #333;border-top-color:#7c3aed;border-radius:50%;"></div>
-        <span style="color:#888;font-size:13px;" id="spinnerLabel">Chargement en cours...</span>
+        <span style="color:#aaa;font-size:13px;" id="spinnerLabel">Chargement en cours...</span>
       </div>
     </div>
 
@@ -540,7 +540,7 @@ function trackedAnimate(el, keyframes, timing) {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;">
       <div style="padding:16px;background:#0a1a0a;border:1px solid #166534;border-radius:10px;">
         <div style="font-weight:700;color:#4ade80;margin-bottom:8px;">Garder avec reduced-motion</div>
-        <ul style="font-size:12px;color:#aaa;padding-left:16px;">
+        <ul style="font-size:12px;color:#bbb;padding-left:16px;">
           <li>Barre de progression de scroll</li>
           <li>Changement d'opacité (fade in/out)</li>
           <li>Indicateurs de position</li>
@@ -549,7 +549,7 @@ function trackedAnimate(el, keyframes, timing) {
       </div>
       <div style="padding:16px;background:#1a0a0a;border:1px solid #7f1d1d;border-radius:10px;">
         <div style="font-weight:700;color:#fca5a5;margin-bottom:8px;">Supprimer avec reduced-motion</div>
-        <ul style="font-size:12px;color:#aaa;padding-left:16px;">
+        <ul style="font-size:12px;color:#bbb;padding-left:16px;">
           <li>Parallax (mouvement inverse)</li>
           <li>Rotation pilotée par scroll</li>
           <li>Grands déplacements (translateX/Y)</li>
@@ -625,24 +625,24 @@ const observer = new IntersectionObserver((entries) => {
     <div class="demo-area">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
         <button onclick="replayScrollCards()" style="padding:8px 16px;border:1px solid #7c3aed;border-radius:6px;background:#1a0a2e;color:#c4b5fd;cursor:pointer;font-weight:600;">Rejouer</button>
-        <span style="font-size:12px;color:#888;" id="scrollModeLabel">Mode : <span style="color:#4ade80;font-weight:700;">no-preference</span> → slide + fade</span>
+        <span style="font-size:12px;color:#aaa;" id="scrollModeLabel">Mode : <span style="color:#4ade80;font-weight:700;">no-preference</span> → slide + fade</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:16px;" id="scrollCards">
         <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
           <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Carte 1</div>
-          <div style="font-size:13px;color:#aaa;">IntersectionObserver détecte l'entrée dans le viewport, WAAPI anime l'apparition.</div>
+          <div style="font-size:13px;color:#bbb;">IntersectionObserver détecte l'entrée dans le viewport, WAAPI anime l'apparition.</div>
         </div>
         <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
           <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Carte 2</div>
-          <div style="font-size:13px;color:#aaa;">Chaque carte apparaît avec un délai (stagger) pour un effet séquentiel.</div>
+          <div style="font-size:13px;color:#bbb;">Chaque carte apparaît avec un délai (stagger) pour un effet séquentiel.</div>
         </div>
         <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
           <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Carte 3</div>
-          <div style="font-size:13px;color:#aaa;">Avec reduced-motion : les cartes apparaissent en fondu rapide, sans mouvement vertical.</div>
+          <div style="font-size:13px;color:#bbb;">Avec reduced-motion : les cartes apparaissent en fondu rapide, sans mouvement vertical.</div>
         </div>
         <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
           <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Carte 4</div>
-          <div style="font-size:13px;color:#aaa;">Le résultat est identique visuellement, mais sans déclenchement de troubles vestibulaires.</div>
+          <div style="font-size:13px;color:#bbb;">Le résultat est identique visuellement, mais sans déclenchement de troubles vestibulaires.</div>
         </div>
       </div>
     </div>
@@ -670,51 +670,51 @@ const observer = new IntersectionObserver((entries) => {
       </thead>
       <tbody>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Slide in</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translate + fade</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">fade seul</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Slide in</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">translate + fade</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-amber">fade seul</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Le mouvement cause des problèmes, le fondu non</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Bounce / Spring</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scale bounce</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">fade seul</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Bounce / Spring</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">scale bounce</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-amber">fade seul</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Le rebond est un mouvement rapide et répétitif</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Parallax</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translateY</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-red">supprimé</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Parallax</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">translateY</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-red">supprimé</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Mouvement contraire au scroll = très désorientant</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Pulse / Glow</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">pulse continu</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">glow statique</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Pulse / Glow</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">pulse continu</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-amber">glow statique</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">L'animation continue est distrayante, le halo statique suffit</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Spinner</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">rotation rapide</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">rotation lente</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Spinner</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">rotation rapide</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">rotation lente</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Indicateur fonctionnel — le supprimer serait pire</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Barre de progression</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scaleX</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scaleX</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Barre de progression</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">scaleX</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">scaleX</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Mouvement lent, contrôlé par l'utilisateur, fonctionnel</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Hover card</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translateY + shadow</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">shadow seul</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Hover card</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">translateY + shadow</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-amber">shadow seul</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Le feedback hover reste, mais sans déplacement</td>
         </tr>
         <tr>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Carousel auto</td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">slide auto</span></td>
-          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-red">supprimé</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;">Carousel auto</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-green">slide auto</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#ccc;"><span class="tag tag-red">supprimé</span></td>
           <td style="padding:10px;border-bottom:1px solid #222;color:#aaa;font-size:12px;">Mouvement automatique non contrôlé → supprimer</td>
         </tr>
       </tbody>

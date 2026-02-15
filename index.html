@@ -35,7 +35,7 @@ h1 {
   background-clip: text;
   margin-bottom: 8px;
 }
-.subtitle { color: #888; font-size: 15px; margin-bottom: 48px; line-height: 1.6; }
+.subtitle { color: #aaa; font-size: 15px; margin-bottom: 48px; line-height: 1.6; }
 
 /* Cards */
 .card {
@@ -57,7 +57,7 @@ h1 {
   font-weight: 800; font-size: 16px; flex-shrink: 0;
 }
 .card h2 { font-size: 18px; font-weight: 700; }
-.card p { color: #888; font-size: 13px; line-height: 1.6; margin-left: 50px; }
+.card p { color: #aaa; font-size: 13px; line-height: 1.6; margin-left: 50px; }
 
 /* Tags */
 .tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 0 50px; }
@@ -72,13 +72,13 @@ h1 {
 .tag-red { background: #7f1d1d; color: #fca5a5; }
 
 /* Difficulty */
-.difficulty { margin: 12px 0 0 50px; font-size: 12px; color: #666; }
+.difficulty { margin: 12px 0 0 50px; font-size: 12px; color: #888; }
 .difficulty span { color: #fbbf24; }
 
 /* Footer */
 .footer {
   margin-top: 48px; padding-top: 24px; border-top: 1px solid #222;
-  color: #555; font-size: 12px; line-height: 1.8;
+  color: #888; font-size: 12px; line-height: 1.8;
 }
 .footer a { color: #8b5cf6; text-decoration: none; }
 .footer a:hover { text-decoration: underline; }
@@ -244,6 +244,16 @@ h1 {
     </div>
     <div class="difficulty">Difficulté : <span>&#9733;</span> <span style="color:#333;">&#9733; &#9733;</span></div>
   </a>
+
+  <!-- Bonus demos -->
+  <div style="margin:32px 0 0;padding:20px 24px;background:#1a1a2e;border:1px solid #333;border-radius:12px;">
+    <h3 style="font-size:15px;color:#e5e5e5;margin-bottom:10px;">Bonus — Comparaison live</h3>
+    <p style="font-size:13px;color:#aaa;line-height:1.6;margin-bottom:12px;">Ouvre ces 2 pages cote a cote, scrolle, et observe la difference dans l'onglet Performance de DevTools.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="demo-bad.html" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#7f1d1d;border:1px solid #dc2626;border-radius:8px;color:#fca5a5;font-size:13px;font-weight:600;text-decoration:none;">&#9658; BAD — width/height/bg-color</a>
+      <a href="demo-good.html" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:#14532d;border:1px solid #16a34a;border-radius:8px;color:#86efac;font-size:13px;font-weight:600;text-decoration:none;">&#9658; GOOD — transform/opacity</a>
+    </div>
+  </div>
 
   <div class="footer">
     <p>
