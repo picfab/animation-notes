@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo — GOOD: transform/opacity (Composite only)</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+body {
+  height: 400vh;
+  background: #0a0a0a;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+.banner {
+  position: fixed; top: 0; left: 0; right: 0;
+  padding: 12px 24px;
+  background: #16a34a;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  z-index: 10;
+  text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+.info {
+  position: fixed; bottom: 20px; left: 20px;
+  font-size: 13px; opacity: .6; z-index: 10;
+}
+.scene {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Container has FIXED dimensions = max size.
+   We use transform: scale() to start small. No layout recalc. */
+.container {
+  width: 1248px;
+  height: 600px;
+  border: 2px solid #d1d5db;
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  /* Start at input-bar size via scale */
+  transform: scale(0.486, 0.133); /* 606/1248, 80/600 */
+  will-change: transform;
+}
+
+/* Two stacked circles at FINAL size. Color transition = opacity crossfade. */
+.circle-wrap {
+  position: relative;
+  width: 900px;
+  height: 900px;
+  flex-shrink: 0;
+}
+.circle-wrap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform, opacity;
+}
+/* Counter-scale to compensate container's non-uniform scale.
+   circleScale/containerScaleX, circleScale/containerScaleY → stays round */
+.circle-initial { transform: scale(0.128, 0.466); } /* 0.062/0.486, 0.062/0.133 */
+.circle-final   { transform: scale(0.128, 0.466); opacity: 0; }
+
+/* Background layers: stacked, opacity crossfade instead of bg-color change */
+.bg-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.bg-initial { background: #1a1a2e; }
+.bg-final   { background: #3A2899; opacity: 0; will-change: opacity; }
+
+.progress {
+  position: fixed; top: 52px; left: 20px;
+  font-size: 13px; opacity: .7; z-index: 10;
+  font-variant-numeric: tabular-nums;
+}
+</style>
+</head>
+<body>
+
+<div class="banner">
+  GOOD — Animates <code>transform</code> <code>opacity</code> only → Composite (GPU) — no Layout, no Paint
+</div>
+
+<div class="progress">Scroll: 0%</div>
+<div class="info">Scroll to animate — Open DevTools → Performance / Paint flashing</div>
+
+<div class="scene">
+  <div class="container">
+    <div class="bg-layer bg-initial"></div>
+    <div class="bg-layer bg-final"></div>
+    <div class="circle-wrap">
+      <svg class="circle-initial" viewBox="0 0 900 900"><circle cx="450" cy="450" r="450" fill="#d1d5db"/></svg>
+      <svg class="circle-final" viewBox="0 0 900 900"><circle cx="450" cy="450" r="450" fill="#3A2899"/></svg>
+    </div>
+  </div>
+</div>
+
+<script>
+const container = document.querySelector('.container');
+const circleInitial = document.querySelector('.circle-initial');
+const circleFinal = document.querySelector('.circle-final');
+const bgFinal = document.querySelector('.bg-final');
+const progressEl = document.querySelector('.progress');
+
+// Scale ratios: container starts at 606x80, ends at 1248x600
+const SCALE_X_FROM = 606 / 1248;  // 0.486
+const SCALE_Y_FROM = 80 / 600;    // 0.133
+const CIRCLE_SCALE_FROM = 56 / 900; // 0.062
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    const maxScroll = document.body.scrollHeight - window.innerHeight;
+    const t = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    progressEl.textContent = `Scroll: ${Math.round(t * 100)}%`;
+
+    // GOOD: transform only → Composite, no Layout
+    const scaleX = lerp(SCALE_X_FROM, 1, t);
+    const scaleY = lerp(SCALE_Y_FROM, 1, t);
+    container.style.transform = `scale(${scaleX}, ${scaleY})`;
+
+    // GOOD: transform on SVGs → Composite
+    // Counter-scale to keep circle round despite container's non-uniform scale
+    const circleScale = lerp(CIRCLE_SCALE_FROM, 1, t);
+    const counterX = circleScale / scaleX;
+    const counterY = circleScale / scaleY;
+    circleInitial.style.transform = `scale(${counterX}, ${counterY})`;
+    circleFinal.style.transform = `scale(${counterX}, ${counterY})`;
+
+    // GOOD: opacity crossfade → Composite, no Paint
+    circleFinal.style.opacity = `${t}`;
+    bgFinal.style.opacity = `${t}`;
+
+    ticking = false;
+  });
+}, { passive: true });
+</script>
+</body>
+</html>

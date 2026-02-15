@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 4 — When to use what? ScrollTimeline vs ViewTimeline vs IntersectionObserver vs rAF</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; }
+
+.content { max-width: 780px; margin: 0 auto; padding: 0 20px 60px; }
+
+.banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 24px; background: #7c3aed; color: #fff;
+  font-weight: 700; font-size: 14px; text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+/* ── Sections ── */
+.section {
+  margin: 40px 0; padding: 28px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+}
+.section h2 { font-size: 20px; margin-bottom: 12px; }
+.section h3 { font-size: 16px; margin: 20px 0 8px; }
+.section p { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 12px; }
+.section ul { padding-left: 20px; margin-bottom: 12px; }
+.section li { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 4px; }
+
+/* ── Intro ── */
+.intro {
+  max-width: 780px; margin: 80px auto 20px; padding: 24px;
+  line-height: 1.7; font-size: 15px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+}
+.intro h2 { color: #c4b5fd; margin-bottom: 12px; font-size: 20px; }
+.intro p { margin-bottom: 12px; }
+.intro code { background: #2a2a4a; padding: 2px 6px; border-radius: 4px; color: #c4b5fd; font-size: 13px; }
+.intro .key { color: #fbbf24; font-weight: 600; }
+
+/* ── Code blocks ── */
+pre.code {
+  background: #0a0a0a; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 12px; overflow-x: auto;
+  line-height: 1.6; margin: 12px 0 0; color: #c4b5fd;
+}
+pre.code .c { color: #555; }
+pre.code .h { color: #fbbf24; }
+pre.code .good { color: #4ade80; }
+pre.code .bad { color: #f87171; }
+
+/* ── Comparison table ── */
+.comparison-table {
+  width: 100%; border-collapse: collapse; margin: 16px 0;
+  font-size: 13px; line-height: 1.5;
+}
+.comparison-table th {
+  text-align: left; padding: 10px 12px; border-bottom: 2px solid #444;
+  color: #e5e5e5; font-weight: 700; font-size: 12px; text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.comparison-table td {
+  padding: 10px 12px; border-bottom: 1px solid #222; color: #bbb;
+  vertical-align: top;
+}
+.comparison-table tr:hover td { background: #1a1a2e; }
+.comparison-table .tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tag-green { background: #166534; color: #4ade80; }
+.tag-blue { background: #1e3a5f; color: #60a5fa; }
+.tag-amber { background: #78350f; color: #fbbf24; }
+.tag-red { background: #7f1d1d; color: #fca5a5; }
+.tag-purple { background: #4c1d95; color: #c4b5fd; }
+
+/* ── Decision tree ── */
+.decision {
+  margin: 16px 0; padding: 20px; background: #0a0a0a; border-radius: 12px;
+  border: 1px solid #333; font-family: monospace; font-size: 13px;
+  line-height: 2; color: #888;
+}
+.decision .q { color: #fbbf24; font-weight: 600; }
+.decision .a { color: #4ade80; }
+.decision .tool { color: #c4b5fd; font-weight: 600; }
+
+/* ── Demo tracks ── */
+.demo-track {
+  width: 100%; height: 60px; background: #1a1a2e; border-radius: 8px;
+  position: relative; overflow: hidden; border: 1px solid #333;
+  margin: 12px 0; display: flex; align-items: center;
+  justify-content: center; font-size: 13px; color: #888;
+}
+.demo-label {
+  font-size: 12px; font-weight: 600; margin-bottom: 4px;
+}
+
+/* ── Verdict cards ── */
+.verdict {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0;
+}
+.verdict-card {
+  padding: 16px; border-radius: 12px; border: 1px solid #333;
+}
+.verdict-card h4 { font-size: 14px; margin-bottom: 8px; }
+.verdict-card p { font-size: 12px; line-height: 1.6; color: #aaa; margin: 0; }
+.verdict-card ul { padding-left: 16px; margin: 8px 0 0; }
+.verdict-card li { font-size: 12px; line-height: 1.6; color: #aaa; }
+
+/* ── Spacer ── */
+.spacer { height: 60vh; display: flex; align-items: center; justify-content: center; color: #333; font-size: 24px; }
+
+/* ── Live demo items ── */
+.demo-item {
+  padding: 24px; border-radius: 12px; border: 1px solid #333;
+  background: #111; margin: 16px 0;
+}
+.demo-item h4 { margin-bottom: 8px; font-size: 15px; }
+.demo-item p { color: #888; font-size: 13px; line-height: 1.5; }
+
+.counter { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../4-quand-utiliser-quoi.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 4 — When to use what? The decision guide
+</div>
+
+<div class="content">
+  <div class="intro">
+    <h2>4 tools, 4 use cases</h2>
+    <p>
+      The web offers <span class="key">4 approaches</span> for scroll-driven animations.
+      Each has its strengths, limitations, and <span class="key">ideal use case</span>.
+      This guide helps you choose the right one.
+    </p>
+    <p>
+      <code>ScrollTimeline</code> · <code>ViewTimeline</code> ·
+      <code>IntersectionObserver</code> · <code>requestAnimationFrame</code>
+    </p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 1. COMPARISON TABLE                                                -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#c4b5fd;">1. Comparison table</h2>
+
+    <div style="overflow-x:auto;">
+    <table class="comparison-table">
+      <thead>
+        <tr>
+          <th style="width:18%;">Criteria</th>
+          <th style="width:20%;"><span class="tag tag-blue">ScrollTimeline</span></th>
+          <th style="width:20%;"><span class="tag tag-green">ViewTimeline</span></th>
+          <th style="width:20%;"><span class="tag tag-amber">IntersectionObserver</span></th>
+          <th style="width:22%;"><span class="tag tag-red">rAF + scroll</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Driven by</strong></td>
+          <td>Global scroll position</td>
+          <td>Element visibility</td>
+          <td>Element entry/exit</td>
+          <td>Scroll position + JS</td>
+        </tr>
+        <tr>
+          <td><strong>Granularity</strong></td>
+          <td>Continuous (every pixel)</td>
+          <td>Continuous (every pixel)</td>
+          <td>Discrete (thresholds)</td>
+          <td>Continuous (every pixel)</td>
+        </tr>
+        <tr>
+          <td><strong>Thread</strong></td>
+          <td><span class="tag tag-green">Compositor</span></td>
+          <td><span class="tag tag-green">Compositor</span></td>
+          <td><span class="tag tag-amber">Main thread</span></td>
+          <td><span class="tag tag-red">Main thread</span></td>
+        </tr>
+        <tr>
+          <td><strong>JS per frame</strong></td>
+          <td>0</td>
+          <td>0</td>
+          <td>Callback at threshold</td>
+          <td>1 call / frame</td>
+        </tr>
+        <tr>
+          <td><strong>Bidirectional</strong></td>
+          <td>Automatic</td>
+          <td>Automatic</td>
+          <td>Manual (isIntersecting)</td>
+          <td>Manual</td>
+        </tr>
+        <tr>
+          <td><strong>Resize-safe</strong></td>
+          <td><span class="tag tag-red">No</span> (px recalculation)</td>
+          <td><span class="tag tag-green">Yes</span></td>
+          <td><span class="tag tag-green">Yes</span></td>
+          <td><span class="tag tag-red">No</span></td>
+        </tr>
+        <tr>
+          <td><strong>Dynamic layout</strong></td>
+          <td><span class="tag tag-red">Fragile</span></td>
+          <td><span class="tag tag-green">Robust</span></td>
+          <td><span class="tag tag-green">Robust</span></td>
+          <td><span class="tag tag-red">Fragile</span></td>
+        </tr>
+        <tr>
+          <td><strong>Interpolation</strong></td>
+          <td>Browser (WAAPI)</td>
+          <td>Browser (WAAPI)</td>
+          <td>None (on/off)</td>
+          <td>Manual (lerp)</td>
+        </tr>
+        <tr>
+          <td><strong>Complexity</strong></td>
+          <td>Medium</td>
+          <td>Low</td>
+          <td>Low</td>
+          <td>High</td>
+        </tr>
+        <tr>
+          <td><strong>Support</strong></td>
+          <td><a href="https://caniuse.com/mdn-api_scrolltimeline" style="color:#60a5fa;">Chrome 115+, FF, Safari 18.4+</a></td>
+          <td><a href="https://caniuse.com/mdn-api_viewtimeline" style="color:#4ade80;">Chrome 115+, FF, Safari 18.4+</a></td>
+          <td><a href="https://caniuse.com/intersectionobserver" style="color:#fbbf24;">All (except IE)</a></td>
+          <td><a href="https://caniuse.com/requestanimationframe" style="color:#fca5a5;">All</a></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 2. DECISION TREE                                                   -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">2. Decision tree</h2>
+    <p>Ask yourself these questions in order:</p>
+
+    <div class="decision">
+      <div><span class="q">Is the animation tied to scroll?</span></div>
+      <div>├─ No → <span class="tool">DocumentTimeline</span> (classic WAAPI, time-based)</div>
+      <div>│</div>
+      <div>├─ Yes → <span class="q">What are you animating?</span></div>
+      <div>│  │</div>
+      <div>│  ├─ <span class="a">Something NON-CSS (textContent, counter, class)</span></div>
+      <div>│  │  └─ <span class="tool">rAF + scroll listener</span> (WAAPI cannot animate textContent)</div>
+      <div>│  │</div>
+      <div>│  ├─ <span class="a">CSS properties (transform, opacity, color...)</span></div>
+      <div>│  │  │</div>
+      <div>│  │  ├─ <span class="q">Does the animation depend on a SPECIFIC element?</span></div>
+      <div>│  │  │  │</div>
+      <div>│  │  │  ├─ Yes → <span class="q">Do you need continuous interpolation?</span></div>
+      <div>│  │  │  │  │</div>
+      <div>│  │  │  │  ├─ Yes → <span class="tool">ViewTimeline</span> <span style="color:#4ade80;">★ recommended</span></div>
+      <div>│  │  │  │  │</div>
+      <div>│  │  │  │  └─ No (just trigger) → <span class="tool">IntersectionObserver</span></div>
+      <div>│  │  │  │     + CSS transition or one-shot WAAPI</div>
+      <div>│  │  │  │</div>
+      <div>│  │  │  └─ No (global progress bar, global parallax)</div>
+      <div>│  │  │     └─ <span class="tool">ScrollTimeline</span></div>
+      <div>│  │  │</div>
+      <div>│  │  └─ <span class="q">Do you want precise mathematical control?</span></div>
+      <div>│  │     │</div>
+      <div>│  │     ├─ Yes (scrollytelling, complex timeline)</div>
+      <div>│  │     │  └─ <span class="tool">ScrollTimeline + rangeStart/End in px</span></div>
+      <div>│  │     │</div>
+      <div>│  │     └─ No → <span class="tool">ViewTimeline</span></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 3. SCROLLTIMELINE — STRENGTHS & LIMITATIONS                        -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#60a5fa;">3. ScrollTimeline — in detail</h2>
+
+    <h3>How it works</h3>
+    <p>
+      The scroll position <strong>replaces time</strong>. <code>scrollY = 0</code> → 0% of the animation,
+      <code>scrollY = max</code> → 100%. The browser interpolates on the compositor thread.
+    </p>
+
+    <pre class="code"><span class="c">// ScrollTimeline: global scroll drives the animation</span>
+const timeline = new ScrollTimeline({
+  <span class="h">source: document.documentElement,</span>  <span class="c">// the scrollable element</span>
+  axis: 'block',                       <span class="c">// vertical axis</span>
+});
+
+<span class="c">// Progress bar — uses the full scroll range</span>
+progressBar.animate(
+  { transform: ['scaleX(0)', 'scaleX(1)'] },
+  { <span class="h">timeline,</span> fill: 'both' },
+);
+
+<span class="c">// Constrain to a section — must calculate in pixels</span>
+const anim = element.animate(keyframes, { timeline, fill: 'both' });
+<span class="h">anim.rangeStart = `${sectionTop - viewportHeight}px`;</span>
+<span class="h">anim.rangeEnd   = `${sectionBottom}px`;</span></pre>
+
+    <h3 style="color:#f87171;">The trap: calculated positions</h3>
+    <p>
+      To constrain the animation to a section, you must pass <code>rangeStart</code> and <code>rangeEnd</code>
+      <strong>in pixels</strong>. These values are calculated from the layout:
+    </p>
+
+    <pre class="code"><span class="bad">// ⚠️ These values are frozen at calculation time!</span>
+const sectionTop = section.offsetTop;
+const sectionBottom = sectionTop + section.offsetHeight;
+const vh = window.innerHeight;
+
+anim.rangeStart = `${sectionTop - vh}px`;
+anim.rangeEnd   = `${sectionBottom}px`;
+
+<span class="c">// If the layout changes (resize, dynamic content, accordion</span>
+<span class="c">// opened above, sticky header...) → the values are wrong</span>
+<span class="c">// → you must recalculate manually</span>
+
+<span class="good">// Solution: recalculate on resize</span>
+const ro = new ResizeObserver(() => {
+  const rect = section.getBoundingClientRect();
+  const top = rect.top + window.scrollY;
+  anim.rangeStart = `${top - window.innerHeight}px`;
+  anim.rangeEnd   = `${top + rect.height}px`;
+});
+ro.observe(document.body);</pre>
+
+    <div class="verdict">
+      <div class="verdict-card" style="background:#0a2e1a;">
+        <h4 style="color:#4ade80;">Strengths</h4>
+        <ul>
+          <li>Precise mathematical control (in px)</li>
+          <li>Zero JS per frame (compositor)</li>
+          <li>Ideal for scrollytelling</li>
+          <li>Trivial global progress bar</li>
+          <li>Easy multi-layer parallax</li>
+        </ul>
+      </div>
+      <div class="verdict-card" style="background:#2a0a0a;">
+        <h4 style="color:#f87171;">Limitations</h4>
+        <ul>
+          <li>Depends on layout (px positions)</li>
+          <li>Must recalculate on resize</li>
+          <li>Fragile with dynamic content</li>
+          <li>sticky/transform can break offsetTop</li>
+          <li>More code to maintain</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>When to use it</h3>
+    <ul>
+      <li><strong>Global progress bar</strong> — no range needed, trivial</li>
+      <li><strong>Scrollytelling / landing page</strong> — narrative timeline with precise points</li>
+      <li><strong>Global parallax</strong> — multiple layers at different speeds</li>
+      <li><strong>Animation between 2 exact points</strong> — when you want "from 200px to 800px of scroll"</li>
+    </ul>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 4. VIEWTIMELINE — STRENGTHS & LIMITATIONS                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#4ade80;">4. ViewTimeline — in detail</h2>
+
+    <h3>How it works</h3>
+    <p>
+      The <strong>element's visibility</strong> in the viewport drives the progress.
+      No position calculation — the browser knows when the element enters and exits.
+    </p>
+
+    <pre class="code"><span class="c">// ViewTimeline: element visibility drives the animation</span>
+card.animate(
+  [
+    { opacity: 0, transform: 'translateY(40px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({
+      <span class="h">subject: card,</span>      <span class="c">// the observed element</span>
+      <span class="h">inset: [CSS.percent(20), CSS.percent(20)],</span>  <span class="c">// reduced zone</span>
+    }),
+    <span class="h">rangeStart: 'entry 0%',</span>    <span class="c">// NAMED ranges, not in px</span>
+    <span class="h">rangeEnd: 'entry 100%',</span>
+  },
+);
+
+<span class="good">// ✅ No position calculation</span>
+<span class="good">// ✅ No need to recalculate on resize</span>
+<span class="good">// ✅ Works with dynamic content</span>
+<span class="good">// ✅ Not affected by sticky/transform</span></pre>
+
+    <h3>Named ranges</h3>
+    <pre class="code"><span class="c">// 4 semantic ranges:</span>
+<span class="h">'entry 0%'</span>   → the element's bottom edge touches the viewport bottom
+<span class="h">'entry 100%'</span> → the element is fully visible (fully entered)
+<span class="h">'contain 0%'</span> → the element is 100% within the viewport
+<span class="h">'contain 100%'</span> → the element starts being clipped (about to exit)
+<span class="h">'exit 0%'</span>    → the element starts exiting through the top
+<span class="h">'exit 100%'</span>  → the element has completely left
+<span class="h">'cover 0%'</span>   → = entry 0%   (start of the full cycle)
+<span class="h">'cover 100%'</span> → = exit 100%  (end of the full cycle)
+
+<span class="c">// You can also use intermediate percentages:</span>
+rangeStart: 'entry 50%'   <span class="c">// starts when the element is half-entered</span>
+rangeEnd: 'cover 80%'     <span class="c">// ends at 80% of the total cycle</span></pre>
+
+    <div class="verdict">
+      <div class="verdict-card" style="background:#0a2e1a;">
+        <h4 style="color:#4ade80;">Strengths</h4>
+        <ul>
+          <li>No position calculation</li>
+          <li>Automatically resize-safe</li>
+          <li>Dynamic content OK</li>
+          <li>Semantic ranges (declarative)</li>
+          <li>Zero JS per frame (compositor)</li>
+          <li>Shorter and more maintainable code</li>
+        </ul>
+      </div>
+      <div class="verdict-card" style="background:#2a0a0a;">
+        <h4 style="color:#f87171;">Limitations</h4>
+        <ul>
+          <li>No exact px control</li>
+          <li>No "global" concept (progress bar)</li>
+          <li>Tied to a single element (subject)</li>
+          <li>Same browser support as ScrollTimeline</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>When to use it</h3>
+    <ul>
+      <li><strong>Reveal animations</strong> — fade-in, slide-up when an element enters (range <code>entry</code>)</li>
+      <li><strong>Lists / galleries</strong> — each item has its own ViewTimeline</li>
+      <li><strong>Fade-out on exit</strong> — range <code>exit</code></li>
+      <li><strong>Anything that must stay correct after resize</strong></li>
+    </ul>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 5. INTERSECTION OBSERVER                                            -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">5. IntersectionObserver — the trigger</h2>
+
+    <h3>How it works</h3>
+    <p>
+      Unlike ScrollTimeline/ViewTimeline which do <strong>continuous interpolation</strong>,
+      IntersectionObserver is a <strong>discrete trigger</strong>: it tells you "the element is visible" or "it's not".
+      No frame-by-frame animation — it <strong>triggers</strong> an action.
+    </p>
+
+    <pre class="code"><span class="c">// IntersectionObserver: TRIGGER an action on entry/exit</span>
+const observer = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (<span class="h">entry.isIntersecting</span>) {
+        <span class="c">// The element is visible → trigger the animation</span>
+        entry.target.classList.add('visible');
+
+        <span class="c">// One-shot? Stop observing</span>
+        observer.unobserve(entry.target);
+      }
+    });
+  },
+  {
+    <span class="h">threshold: 0.2,</span>     <span class="c">// triggers when 20% of the element is visible</span>
+    <span class="h">rootMargin: '-10%',</span>  <span class="c">// shrinks the zone (like ViewTimeline's inset)</span>
+  },
+);
+
+<span class="c">// Observe all elements to animate</span>
+document.querySelectorAll('.animate-on-scroll').forEach((el) => {
+  observer.observe(el);
+});
+
+<span class="c">// The animation is handled in CSS:</span>
+<span class="c">// .animate-on-scroll { opacity: 0; transform: translateY(30px); transition: all 0.6s ease; }</span>
+<span class="c">// .animate-on-scroll.visible { opacity: 1; transform: translateY(0); }</span></pre>
+
+    <h3>threshold — trigger thresholds</h3>
+    <pre class="code"><span class="c">// threshold is a THRESHOLD, not interpolation!</span>
+
+<span class="c">// Single threshold:</span>
+{ threshold: 0 }     <span class="c">// as soon as 1 pixel is visible (default)</span>
+{ threshold: 0.5 }   <span class="c">// when 50% is visible</span>
+{ threshold: 1.0 }   <span class="c">// when 100% is visible</span>
+
+<span class="c">// Multiple thresholds:</span>
+{ threshold: [0, 0.25, 0.5, 0.75, 1] }
+<span class="c">// → the callback is called at each crossed threshold</span>
+<span class="c">// → entry.intersectionRatio gives the current ratio</span>
+<span class="c">// ⚠️ This is NOT continuous interpolation!</span>
+<span class="c">// It's 5 discrete events, not 60fps</span>
+
+<span class="c">// rootMargin — shifts the detection zone</span>
+{ rootMargin: '-100px 0px' }   <span class="c">// ignore 100px top and bottom</span>
+{ rootMargin: '0px 0px -20%' } <span class="c">// ignore 20% at the bottom</span>
+<span class="c">// Same logic as ViewTimeline's inset</span></pre>
+
+    <h3>IntersectionObserver + WAAPI — the combo</h3>
+    <pre class="code"><span class="c">// Common pattern: IO triggers, WAAPI animates</span>
+const observer = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+
+      <span class="c">// Trigger a one-shot WAAPI animation</span>
+      entry.target.animate(
+        [
+          { opacity: 0, transform: 'translateY(30px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        {
+          duration: 600,
+          easing: 'ease-out',
+          <span class="h">fill: 'forwards',</span>
+        },
+      );
+
+      observer.unobserve(entry.target);
+    });
+  },
+  { threshold: 0.2 },
+);
+
+<span class="c">// ✅ Advantage: works on ALL browsers</span>
+<span class="c">// ✅ The animation plays ONCE when the element enters</span>
+<span class="c">// ❌ Not bidirectional (one-shot)</span>
+<span class="c">// ❌ No scroll-linked interpolation</span></pre>
+
+    <div class="verdict">
+      <div class="verdict-card" style="background:#0a2e1a;">
+        <h4 style="color:#4ade80;">Strengths</h4>
+        <ul>
+          <li>Universal support (all browsers)</li>
+          <li>Simple to understand (visible / not visible)</li>
+          <li>Performant (no per-frame callback)</li>
+          <li>rootMargin = flexible offset</li>
+          <li>Perfect for lazy-loading + one-shot reveal</li>
+        </ul>
+      </div>
+      <div class="verdict-card" style="background:#2a0a0a;">
+        <h4 style="color:#f87171;">Limitations</h4>
+        <ul>
+          <li>No continuous interpolation</li>
+          <li>Discrete (on/off), not progressive</li>
+          <li>Not bidirectional by default</li>
+          <li>Callback on the main thread</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>When to use it</h3>
+    <ul>
+      <li><strong>One-shot reveal</strong> — "appear when you enter, stay visible after"</li>
+      <li><strong>Lazy-loading images</strong> — load when near the viewport</li>
+      <li><strong>Analytics</strong> — track when a section is viewed</li>
+      <li><strong>Fallback</strong> — when ScrollTimeline/ViewTimeline is not supported</li>
+      <li><strong>Toggle classes</strong> — add/remove a class based on visibility</li>
+    </ul>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 6. rAF + SCROLL                                                     -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#f87171;">6. requestAnimationFrame + scroll — total control</h2>
+
+    <h3>How it works</h3>
+    <p>
+      The classic pattern: listen to scroll, read the position, calculate manually,
+      apply styles. <strong>You control everything</strong>, but you must manage everything.
+    </p>
+
+    <pre class="code"><span class="c">// rAF + scroll: total control, but everything is manual</span>
+let ticking = false;
+
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+
+  requestAnimationFrame(() => {
+    const scrollY = window.scrollY;
+    const vh = window.innerHeight;
+
+    <span class="c">// Calculate progress (0 → 1)</span>
+    const start = sectionTop - vh;
+    const end = sectionBottom;
+    const raw = (scrollY - start) / (end - start);
+    const progress = Math.max(0, Math.min(1, raw));
+
+    <span class="c">// Manually apply styles</span>
+    element.style.opacity = String(progress);
+    element.style.transform = `translateY(${(1 - progress) * 60}px)`;
+
+    ticking = false;
+  });
+}, { passive: true });
+
+<span class="c">// ⚠️ Everything is on the main thread</span>
+<span class="c">// ⚠️ One calculation per frame (even if nothing changes visually)</span>
+<span class="c">// ⚠️ Must manage clamp (0-1) manually</span>
+<span class="c">// ⚠️ Must recalculate on resize</span></pre>
+
+    <h3>When it's the only option</h3>
+    <pre class="code"><span class="c">// 1. Animate textContent (counters) — WAAPI cannot</span>
+const counter = document.getElementById('counter');
+const targetValue = 1234;
+
+function updateCounter() {
+  const progress = getScrollProgress();  <span class="c">// 0 → 1</span>
+  const eased = easeOutCubic(progress);
+  <span class="h">counter.textContent = Math.round(eased * targetValue).toLocaleString();</span>
+  requestAnimationFrame(updateCounter);
+}
+
+<span class="c">// 2. Complex conditional logic</span>
+function update() {
+  const p = getScrollProgress();
+  if (p < 0.3) {
+    <span class="c">// phase 1: do X</span>
+  } else if (p < 0.7) {
+    <span class="c">// phase 2: do Y</span>
+  } else {
+    <span class="c">// phase 3: do Z</span>
+  }
+}
+
+<span class="c">// 3. Interaction with an external library (Three.js, Canvas, etc.)</span>
+function render() {
+  const p = getScrollProgress();
+  camera.position.y = lerp(0, 100, p);
+  renderer.render(scene, camera);
+  requestAnimationFrame(render);
+}</pre>
+
+    <div class="verdict">
+      <div class="verdict-card" style="background:#0a2e1a;">
+        <h4 style="color:#4ade80;">Strengths</h4>
+        <ul>
+          <li>Total control over each frame</li>
+          <li>Can animate anything (textContent, Canvas, WebGL)</li>
+          <li>Conditional logic possible</li>
+          <li>Universal support</li>
+          <li>External library integration (Three.js, GSAP...)</li>
+        </ul>
+      </div>
+      <div class="verdict-card" style="background:#2a0a0a;">
+        <h4 style="color:#f87171;">Limitations</h4>
+        <ul>
+          <li>Main thread → can jank if the thread is busy</li>
+          <li>1 callback per frame even if unnecessary</li>
+          <li>Must manage: clamp, resize, direction, easing</li>
+          <li>More code, more potential bugs</li>
+          <li>No compositor offloading</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>When to use it</h3>
+    <ul>
+      <li><strong>Counters</strong> — textContent is not a CSS property</li>
+      <li><strong>Canvas / WebGL</strong> — Three.js, pixi.js...</li>
+      <li><strong>Conditional logic</strong> — "if scroll > 50% then..."</li>
+      <li><strong>External libraries</strong> — GSAP, Lottie, etc.</li>
+      <li><strong>Older browsers</strong> — universal fallback</li>
+    </ul>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 7. SUMMARY — QUICK DECISION MATRIX                                 -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section" style="border-color:#7c3aed;">
+    <h2 style="color:#c4b5fd;">7. Summary — which solution for which need?</h2>
+
+    <div style="overflow-x:auto;">
+    <table class="comparison-table">
+      <thead>
+        <tr>
+          <th>I want to...</th>
+          <th>Solution</th>
+          <th>Why</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Global progress bar</td>
+          <td><span class="tag tag-blue">ScrollTimeline</span></td>
+          <td>No range needed, covers the full scroll</td>
+        </tr>
+        <tr>
+          <td>Reveal fade-in on scroll</td>
+          <td><span class="tag tag-green">ViewTimeline</span></td>
+          <td>Range <code>entry</code>, resize-safe, declarative</td>
+        </tr>
+        <tr>
+          <td>Multi-layer parallax</td>
+          <td><span class="tag tag-blue">ScrollTimeline</span></td>
+          <td>Precise amplitude control per layer</td>
+        </tr>
+        <tr>
+          <td>Fade-out on exit</td>
+          <td><span class="tag tag-green">ViewTimeline</span></td>
+          <td>Range <code>exit</code>, automatic</td>
+        </tr>
+        <tr>
+          <td>Narrative scrollytelling</td>
+          <td><span class="tag tag-blue">ScrollTimeline</span></td>
+          <td>Exact px timeline, precise phases</td>
+        </tr>
+        <tr>
+          <td>One-shot reveal (max support)</td>
+          <td><span class="tag tag-amber">IntersectionObserver</span></td>
+          <td>Universal, simple, + CSS transition or WAAPI</td>
+        </tr>
+        <tr>
+          <td>Lazy-loading images</td>
+          <td><span class="tag tag-amber">IntersectionObserver</span></td>
+          <td>Trigger loading, not animate</td>
+        </tr>
+        <tr>
+          <td>Animated counter</td>
+          <td><span class="tag tag-red">rAF + scroll</span></td>
+          <td>textContent is not CSS, no alternative</td>
+        </tr>
+        <tr>
+          <td>Canvas/WebGL animation</td>
+          <td><span class="tag tag-red">rAF + scroll</span></td>
+          <td>WAAPI cannot drive a canvas</td>
+        </tr>
+        <tr>
+          <td>Gallery with independent items</td>
+          <td><span class="tag tag-green">ViewTimeline</span></td>
+          <td>Each item has its own timeline, natural stagger</td>
+        </tr>
+        <tr>
+          <td>Section color transition</td>
+          <td><span class="tag tag-green">ViewTimeline</span> or <span class="tag tag-blue">ScrollTimeline</span></td>
+          <td>ViewTimeline if section-linked, ScrollTimeline if global</td>
+        </tr>
+        <tr>
+          <td>"Active section" indicator</td>
+          <td><span class="tag tag-amber">IntersectionObserver</span></td>
+          <td>Discrete (which section is visible), no interpolation</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 8. LIVE DEMO — ALL 4 IN ACTION                                      -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">8. Live demo — all 4 techniques on the same element</h2>
+    <p>
+      Scroll this page to see all 4 approaches in action simultaneously.
+      Each bar uses a different technique to achieve a similar result.
+    </p>
+  </div>
+
+  <div class="spacer">↓ Scroll to compare all 4 techniques ↓</div>
+
+  <div class="section" id="liveSection">
+    <h3 style="margin-bottom:16px;">Live comparison</h3>
+
+    <div class="demo-label" style="color:#60a5fa;">ScrollTimeline (compositor, calculated px)</div>
+    <div class="demo-track">
+      <div id="barScroll" style="position:absolute;left:0;top:0;bottom:0;background:#2563eb;border-radius:inherit;width:0%;"></div>
+      <span style="position:relative;z-index:1;">ScrollTimeline</span>
+    </div>
+
+    <div class="demo-label" style="color:#4ade80;">ViewTimeline (compositor, auto)</div>
+    <div class="demo-track">
+      <div id="barView" style="position:absolute;left:0;top:0;bottom:0;background:#16a34a;border-radius:inherit;width:0%;"></div>
+      <span style="position:relative;z-index:1;">ViewTimeline</span>
+    </div>
+
+    <div class="demo-label" style="color:#fbbf24;">IntersectionObserver (triggers a CSS transition)</div>
+    <div class="demo-track">
+      <div id="barIO" style="position:absolute;left:0;top:0;bottom:0;background:#d97706;border-radius:inherit;width:0%;transition:width 0.8s ease-out;"></div>
+      <span style="position:relative;z-index:1;">IntersectionObserver</span>
+    </div>
+
+    <div class="demo-label" style="color:#f87171;">rAF + scroll (main thread, manual calculation)</div>
+    <div class="demo-track">
+      <div id="barRAF" style="position:absolute;left:0;top:0;bottom:0;background:#dc2626;border-radius:inherit;width:0%;"></div>
+      <span style="position:relative;z-index:1;">rAF + scroll</span>
+    </div>
+
+    <pre class="code" style="margin-top:20px;"><span class="c">// All 4 bars do the same thing: 0% → 100% during passage</span>
+<span class="c">// But each uses a different technique:</span>
+
+<span class="c">// 1. ScrollTimeline — range in px, compositor</span>
+barScroll.animate({ width: ['0%', '100%'] }, { timeline, fill: 'both' });
+anim.rangeStart = `${top - vh}px`;  <span class="c">// ← must recalculate</span>
+
+<span class="c">// 2. ViewTimeline — named range, compositor</span>
+barView.animate({ width: ['0%', '100%'] }, {
+  timeline: new ViewTimeline({ subject: section }),
+  rangeStart: 'cover 0%', rangeEnd: 'cover 100%',  <span class="c">// ← auto</span>
+});
+
+<span class="c">// 3. IntersectionObserver — just a trigger</span>
+observer.observe(section);  <span class="c">// → callback → bar.style.width = '100%'</span>
+<span class="c">// ⚠️ CSS transition, not tied to scroll</span>
+
+<span class="c">// 4. rAF — manual calculation each frame</span>
+rAF(() => { bar.style.width = `${progress * 100}%`; });</pre>
+  </div>
+
+  <div class="spacer">↓ Keep scrolling ↓</div>
+
+  <!-- Counter demo -->
+  <div class="section" id="counterSection">
+    <h3 style="color:#f87171;">Bonus — Counter (rAF only)</h3>
+    <p>This counter animates <code>textContent</code>. Impossible with WAAPI, ScrollTimeline or ViewTimeline — this is the exclusive use case for rAF.</p>
+    <div class="counter" id="counterDisplay" style="color:#f87171;">0</div>
+
+    <pre class="code"><span class="c">// textContent is not a CSS property</span>
+<span class="c">// → WAAPI / ScrollTimeline / ViewTimeline CANNOT animate it</span>
+<span class="c">// → rAF is the ONLY option</span>
+
+function updateCounter(scrollProgress) {
+  const eased = easeOutCubic(scrollProgress);
+  <span class="h">counter.textContent = Math.round(eased * 12450).toLocaleString('en-US');</span>
+}
+
+<span class="c">// easeOutCubic for a "deceleration" effect</span>
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }</pre>
+  </div>
+
+  <div class="spacer" style="height:50vh;">end</div>
+</div>
+
+<script>
+const vh = window.innerHeight;
+
+// ════════════════════════════════════════
+// Counter (rAF only) — initialized FIRST
+// because it does not depend on any modern API (ScrollTimeline/ViewTimeline)
+// ════════════════════════════════════════
+const counterSection = document.getElementById('counterSection');
+const counterDisplay = document.getElementById('counterDisplay');
+const TARGET = 12450;
+
+function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+let counterTicking = false;
+window.addEventListener('scroll', () => {
+  if (counterTicking) return;
+  counterTicking = true;
+  requestAnimationFrame(() => {
+    const rect = counterSection.getBoundingClientRect();
+    const start = vh;
+    const end = -rect.height;
+    const raw = (start - rect.top) / (start - end);
+    const progress = Math.max(0, Math.min(1, raw));
+    const eased = easeOutCubic(progress);
+    counterDisplay.textContent = Math.round(eased * TARGET).toLocaleString('en-US');
+    counterTicking = false;
+  });
+}, { passive: true });
+
+// ════════════════════════════════════════
+// rAF + scroll — manual calculation (works everywhere)
+// ════════════════════════════════════════
+const liveSection = document.getElementById('liveSection');
+const barRAF = document.getElementById('barRAF');
+let rafTicking = false;
+
+window.addEventListener('scroll', () => {
+  if (rafTicking) return;
+  rafTicking = true;
+  requestAnimationFrame(() => {
+    const rect = liveSection.getBoundingClientRect();
+    const start = vh;
+    const end = -rect.height;
+    const progress = Math.max(0, Math.min(1, (start - rect.top) / (start - end)));
+    barRAF.style.width = `${progress * 100}%`;
+    rafTicking = false;
+  });
+}, { passive: true });
+
+// ════════════════════════════════════════
+// IntersectionObserver — just a trigger (works everywhere)
+// ════════════════════════════════════════
+const barIO = document.getElementById('barIO');
+let ioTriggered = false;
+
+const observer = new IntersectionObserver(
+  (entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting && !ioTriggered) {
+        barIO.style.width = '100%';
+        ioTriggered = true;
+      }
+    });
+  },
+  { threshold: 0.3 },
+);
+observer.observe(liveSection);
+
+// ════════════════════════════════════════
+// ScrollTimeline & ViewTimeline — require Chrome 115+
+// Protected by try/catch to avoid blocking other demos
+// ════════════════════════════════════════
+try {
+  const scrollTimeline = new ScrollTimeline({
+    source: document.documentElement,
+    axis: 'block',
+  });
+
+  const barScroll = document.getElementById('barScroll');
+
+  function setupScrollTimelineBar() {
+    const rect = liveSection.getBoundingClientRect();
+    const top = rect.top + window.scrollY;
+    const bottom = top + rect.offsetHeight;
+
+    const anim = barScroll.animate(
+      { width: ['0%', '100%'] },
+      { timeline: scrollTimeline, fill: 'both' },
+    );
+    anim.rangeStart = `${top - vh}px`;
+    anim.rangeEnd = `${bottom}px`;
+    return anim;
+  }
+  let scrollAnim = setupScrollTimelineBar();
+
+  window.addEventListener('resize', () => {
+    scrollAnim.cancel();
+    scrollAnim = setupScrollTimelineBar();
+  });
+
+  const barView = document.getElementById('barView');
+  barView.animate(
+    { width: ['0%', '100%'] },
+    {
+      fill: 'both',
+      timeline: new ViewTimeline({
+        subject: liveSection,
+        inset: [CSS.percent(10), CSS.percent(10)],
+      }),
+      rangeStart: 'cover 0%',
+      rangeEnd: 'cover 100%',
+    },
+  );
+} catch (e) {
+  console.warn('ScrollTimeline/ViewTimeline not supported:', e);
+}
+</script>
+</body>
+</html>

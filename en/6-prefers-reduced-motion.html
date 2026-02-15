@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 6 — prefers-reduced-motion: respecting user preferences</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; }
+
+.content { max-width: 780px; margin: 0 auto; padding: 0 20px 60px; }
+
+.banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 24px; background: #7c3aed; color: #fff;
+  font-weight: 700; font-size: 14px; text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+/* ── Sections ── */
+.section {
+  margin: 40px 0; padding: 28px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+}
+.section h2 { font-size: 20px; margin-bottom: 12px; }
+.section h3 { font-size: 16px; margin: 20px 0 8px; }
+.section p { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 12px; }
+.section ul { padding-left: 20px; margin-bottom: 12px; }
+.section li { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 4px; }
+.section strong { color: #e5e5e5; }
+
+/* ── Intro ── */
+.intro {
+  max-width: 780px; margin: 80px auto 20px; padding: 24px;
+  line-height: 1.7; font-size: 15px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+}
+.intro h2 { color: #c4b5fd; margin-bottom: 12px; font-size: 20px; }
+.intro p { margin-bottom: 12px; }
+.intro code { background: #2a2a4a; padding: 2px 6px; border-radius: 4px; color: #c4b5fd; font-size: 13px; }
+.intro .key { color: #fbbf24; font-weight: 600; }
+
+/* ── Code blocks ── */
+pre.code {
+  background: #0a0a0a; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 12px; overflow-x: auto;
+  line-height: 1.6; margin: 12px 0 0; color: #c4b5fd;
+}
+pre.code .c { color: #555; }
+pre.code .h { color: #fbbf24; }
+pre.code .good { color: #4ade80; }
+pre.code .bad { color: #f87171; }
+pre.code .mid { color: #fbbf24; }
+
+/* ── Demo area ── */
+.demo-area {
+  padding: 24px; border-radius: 12px;
+  border: 1px solid #333; background: #0a0a0a;
+  margin: 16px 0;
+}
+
+/* ── Tags ── */
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tag-green { background: #166534; color: #4ade80; }
+.tag-amber { background: #78350f; color: #fbbf24; }
+.tag-red { background: #7f1d1d; color: #fca5a5; }
+.tag-purple { background: #4c1d95; color: #c4b5fd; }
+
+/* ── DevTools tip ── */
+.devtools-tip {
+  margin: 16px 0; padding: 16px 20px;
+  background: #1a1a2e; border-radius: 10px;
+  border-left: 3px solid #fbbf24;
+  font-size: 13px; line-height: 1.7; color: #aaa;
+}
+.devtools-tip strong { color: #fbbf24; }
+
+/* ── Warning ── */
+.warning {
+  margin: 16px 0; padding: 16px 20px;
+  background: #2a0a0a; border-radius: 10px;
+  border-left: 3px solid #f87171;
+  font-size: 13px; line-height: 1.7; color: #fca5a5;
+}
+.warning strong { color: #f87171; }
+
+/* ── Success box ── */
+.success-box {
+  margin: 16px 0; padding: 16px 20px;
+  background: #0a1a0a; border-radius: 10px;
+  border-left: 3px solid #4ade80;
+  font-size: 13px; line-height: 1.7; color: #86efac;
+}
+.success-box strong { color: #4ade80; }
+
+/* ── Simulator toggle ── */
+.simulator {
+  position: fixed; top: 52px; right: 20px; z-index: 10;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 8px;
+  padding: 8px 14px; font-size: 12px; display: flex; align-items: center; gap: 8px;
+}
+.simulator label { color: #888; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.simulator input[type="checkbox"] { accent-color: #7c3aed; width: 16px; height: 16px; cursor: pointer; }
+.simulator .status { font-weight: 700; font-size: 11px; }
+
+/* ── Animations for demos ── */
+@keyframes slideIn {
+  from { transform: translateX(-60px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes bounceIn {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.15); }
+  70% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(124,58,237,0.6); }
+  50% { box-shadow: 0 0 20px 10px rgba(124,58,237,0.3); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ── Reduced motion overrides ── */
+.reduced-motion .anim-slide { animation: fadeIn 0.2s ease !important; }
+.reduced-motion .anim-bounce { animation: fadeIn 0.2s ease !important; }
+.reduced-motion .anim-pulse { animation: none !important; box-shadow: 0 0 12px 4px rgba(124,58,237,0.4) !important; }
+.reduced-motion .anim-spin { animation: none !important; }
+
+.spacer { height: 40px; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../6-prefers-reduced-motion.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 6 — <code>prefers-reduced-motion</code>: respecting user preferences
+</div>
+<div class="simulator">
+  <label>
+    <input type="checkbox" id="reduceToggle" onchange="toggleReducedMotion()">
+    <span>Simulate reduced-motion</span>
+  </label>
+  <span class="status" id="motionStatus" style="color:#4ade80;">no-preference</span>
+</div>
+
+<div class="content">
+  <div class="intro">
+    <h2>Why do some users NOT want animations?</h2>
+    <p>
+      About <span class="key">1 in 3 people</span> enable reduced motion settings
+      on their device. This isn't just an aesthetic preference — for some, animations
+      cause <span class="key">dizziness</span>, <span class="key">nausea</span>,
+      <span class="key">migraines</span> or worsen <span class="key">vestibular disorders</span>.
+    </p>
+    <p>
+      The operating system exposes this setting via the
+      <code>prefers-reduced-motion</code> media query. As a developer, it's <span class="key">your responsibility</span>
+      to respect it. It's also a <span class="key">WCAG 2.1 (AAA level)</span> accessibility criterion.
+    </p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 1. WHERE TO ENABLE THE SETTING                                      -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#c4b5fd;">1. Where does the user enable this setting?</h2>
+    <p>Each OS has its own path to enable reduced motion:</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;">
+      <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
+        <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">macOS</div>
+        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+          System Settings → Accessibility → Display → <strong style="color:#c4b5fd;">Reduce motion</strong>
+        </div>
+      </div>
+      <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
+        <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">Windows</div>
+        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+          Settings → Accessibility → Visual effects → <strong style="color:#c4b5fd;">Animation effects</strong> (turn off)
+        </div>
+      </div>
+      <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
+        <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">iOS</div>
+        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+          Settings → Accessibility → Motion → <strong style="color:#c4b5fd;">Reduce Motion</strong>
+        </div>
+      </div>
+      <div style="padding:16px;background:#1a1a2e;border:1px solid #333;border-radius:10px;">
+        <div style="font-weight:700;color:#e5e5e5;margin-bottom:8px;">Android</div>
+        <div style="font-size:12px;color:#aaa;line-height:1.6;">
+          Settings → Accessibility → <strong style="color:#c4b5fd;">Remove animations</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="devtools-tip">
+      <strong>DevTools:</strong> You can simulate this setting without changing your OS preferences.
+      F12 → <strong>Rendering</strong> tab (via <strong>Cmd+Shift+P</strong> → "Rendering") →
+      in the <strong style="color:#fbbf24;">Emulate CSS media feature prefers-reduced-motion</strong> menu,
+      choose <strong>reduce</strong>. You can also use the toggle in the top right of this page.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 2. THE CSS MEDIA QUERY                                              -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">2. The CSS media query</h2>
+    <p>
+      The <code>prefers-reduced-motion</code> media query has two possible values:
+      <span class="tag tag-green">no-preference</span> (user hasn't changed anything) and
+      <span class="tag tag-red">reduce</span> (user wants less motion).
+    </p>
+
+    <pre class="code"><span class="c">// ── Approach 1: REMOVE animations ──</span>
+<span class="c">// Simple but radical — animations disappear completely</span>
+
+<span class="good">@media (prefers-reduced-motion: reduce) {</span>
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+<span class="good">}</span>
+
+<span class="c">// ⚠️ 0.01ms not 0ms so that animation/transitionend events still fire</span>
+<span class="c">// Otherwise, JS waiting for an animation to end will never be notified</span></pre>
+
+    <pre class="code"><span class="c">// ── Approach 2 (recommended): REPLACE motion with fade ──</span>
+<span class="c">// The user still sees a change, but without displacement</span>
+
+<span class="good">@media (prefers-reduced-motion: reduce) {</span>
+  .slide-in {
+    <span class="c">/* Instead of translateX(-100px) → translateX(0) */</span>
+    animation: fadeIn 0.2s ease;
+  }
+
+  .bounce-in {
+    <span class="c">/* Instead of scale(0) → scale(1.15) → scale(1) */</span>
+    animation: fadeIn 0.2s ease;
+  }
+
+  .parallax {
+    <span class="c">/* Disable the parallax effect */</span>
+    transform: none !important;
+  }
+
+  .spinner {
+    <span class="c">/* Loading spinners can keep their animation */</span>
+    <span class="c">/* The user understands it's a waiting indicator */</span>
+  }
+<span class="good">}</span>
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}</pre>
+
+    <pre class="code"><span class="c">// ── Approach 3: Add motion ONLY when allowed ──</span>
+<span class="c">// Instead of removing, only add motion if permitted</span>
+
+<span class="c">/* Base style: no motion */</span>
+.card {
+  opacity: 1;
+}
+
+<span class="good">/* Motion added only if no reduction preference */</span>
+<span class="good">@media (prefers-reduced-motion: no-preference) {</span>
+  .card {
+    animation: slideIn 0.5s ease;
+  }
+<span class="good">}</span>
+
+<span class="c">// This approach is "motion-first" vs "no-motion-first"</span>
+<span class="c">// Advantage: if the browser doesn't support the media query,</span>
+<span class="c">// no animation shows (safe by default)</span></pre>
+
+    <div class="success-box">
+      <strong>Best practice:</strong> approach 3 (<code>no-preference</code>) is the safest.
+      If an old browser doesn't understand the media query, it ignores the block → no animation.
+      With approach 1, an incompatible browser keeps all animations.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 3. JAVASCRIPT DETECTION                                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#4ade80;">3. JavaScript detection</h2>
+    <p>
+      For JS animations (WAAPI, rAF, ScrollTimeline...), you need to check the preference
+      in JavaScript. The <code>window.matchMedia()</code> method returns a MediaQueryList
+      object that updates in real time.
+    </p>
+
+    <pre class="code"><span class="c">// ── Check once ──</span>
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+if (prefersReduced) {
+  <span class="c">// User wants less motion</span>
+  console.log('Reduced motion enabled');
+} else {
+  <span class="c">// Normal animations</span>
+  startAnimations();
+}
+
+<span class="c">// ── Listen for REAL-TIME changes ──</span>
+<span class="c">// The user can change the setting while browsing!</span>
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+motionQuery.addEventListener('change', (e) => {
+  if (e.matches) {
+    <span class="c">// User just enabled reduced-motion</span>
+    stopAllAnimations();
+  } else {
+    <span class="c">// User just disabled reduced-motion</span>
+    startAllAnimations();
+  }
+});
+
+<span class="c">// ⚠️ IMPORTANT: use addEventListener('change'), not addListener()</span>
+<span class="c">// addListener() is deprecated (but still supported everywhere)</span></pre>
+
+    <pre class="code"><span class="c">// ── Reusable helper ──</span>
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+<span class="c">// Usage with WAAPI</span>
+function animateElement(el) {
+  if (prefersReducedMotion()) {
+    <span class="c">// Reduced version: simple fade</span>
+    return el.animate(
+      { opacity: [0, 1] },
+      { duration: 200, fill: 'forwards' },
+    );
+  }
+
+  <span class="c">// Full version: slide + fade</span>
+  return el.animate(
+    { transform: ['translateY(30px)', 'translateY(0)'], opacity: [0, 1] },
+    { duration: 500, easing: 'ease-out', fill: 'forwards' },
+  );
+}</pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 4. LIVE DEMO                                                        -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#c4b5fd;">4. Live demo — with and without reduced-motion</h2>
+    <p>
+      Enable the <strong>"Simulate reduced-motion"</strong> toggle in the top right to see
+      the difference in real time. Each animation adapts.
+    </p>
+
+    <h3>A. Slide In</h3>
+    <p>Without reduction: horizontal slide. With reduction: simple fade.</p>
+    <div class="demo-area" id="demoSlide">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;" id="slideContainer"></div>
+      <button onclick="runSlideDemo()" style="padding:8px 16px;border:1px solid #7c3aed;border-radius:6px;background:#1a0a2e;color:#c4b5fd;cursor:pointer;font-weight:600;">Replay</button>
+    </div>
+
+    <h3>B. Bounce In</h3>
+    <p>Without reduction: elastic bounce. With reduction: instant fade.</p>
+    <div class="demo-area" id="demoBounce">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;" id="bounceContainer"></div>
+      <button onclick="runBounceDemo()" style="padding:8px 16px;border:1px solid #7c3aed;border-radius:6px;background:#1a0a2e;color:#c4b5fd;cursor:pointer;font-weight:600;">Replay</button>
+    </div>
+
+    <h3>C. Continuous pulse</h3>
+    <p>Without reduction: pulsing glow. With reduction: static glow (no motion).</p>
+    <div class="demo-area" id="demoPulse">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;" id="pulseContainer"></div>
+    </div>
+
+    <h3>D. Loading spinner</h3>
+    <p>Without reduction: fast rotation. With reduction: <strong>the spinner still spins</strong> —
+       it's a functional indicator, not decorative. But we can slow it down.</p>
+    <div class="demo-area" id="demoSpinner">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div id="spinnerEl" style="width:32px;height:32px;border:3px solid #333;border-top-color:#7c3aed;border-radius:50%;"></div>
+        <span style="color:#888;font-size:13px;" id="spinnerLabel">Loading...</span>
+      </div>
+    </div>
+
+    <pre class="code"><span class="c">// ── Slide In — replaced with fade ──</span>
+<span class="good">@media (prefers-reduced-motion: no-preference) {</span>
+  .card { animation: slideIn 0.4s ease; }
+<span class="good">}</span>
+<span class="good">@media (prefers-reduced-motion: reduce) {</span>
+  .card { animation: fadeIn 0.2s ease; }
+<span class="good">}</span>
+
+<span class="c">// ── Bounce — replaced with fade ──</span>
+<span class="c">// Bouncing involves rapid repetitive movement → removed</span>
+
+<span class="c">// ── Pulse — removed, static glow ──</span>
+<span class="c">// Decorative motion is the first to remove</span>
+
+<span class="c">// ── Spinner — kept but slowed down ──</span>
+<span class="good">@media (prefers-reduced-motion: reduce) {</span>
+  .spinner {
+    animation-duration: 3s; <span class="c">/* Slower */</span>
+  }
+<span class="good">}</span>
+<span class="c">// The spinner is functional: it indicates loading</span>
+<span class="c">// Removing it would be WORSE for the user</span></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 5. WAAPI AND REDUCED MOTION                                         -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">5. WAAPI and reduced-motion</h2>
+    <p>
+      CSS animations automatically respect the media query if you write it correctly.
+      But WAAPI animations (<code>element.animate()</code>) are created in JavaScript —
+      you must <strong>check manually</strong>.
+    </p>
+
+    <pre class="code"><span class="c">// ── Simple approach: conditionally create the animation ──</span>
+
+const motionOK = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function revealCard(card) {
+  if (motionOK) {
+    <span class="c">// Full animation</span>
+    card.animate(
+      { transform: ['translateY(40px)', 'translateY(0)'], opacity: [0, 1] },
+      { duration: 500, easing: 'ease-out', fill: 'forwards' },
+    );
+  } else {
+    <span class="c">// Just a quick fade</span>
+    card.animate(
+      { opacity: [0, 1] },
+      { duration: 150, fill: 'forwards' },
+    );
+  }
+}
+
+<span class="c">// ── Advanced approach: adapt properties ──</span>
+
+function createAnimation(el, options = {}) {
+  const reduced = prefersReducedMotion();
+
+  const keyframes = reduced
+    ? { opacity: [0, 1] }                              <span class="c">// fade only</span>
+    : { ...options.keyframes };                         <span class="c">// full animation</span>
+
+  const timing = {
+    duration: reduced ? 150 : (options.duration || 400),
+    easing: reduced ? 'ease' : (options.easing || 'ease-out'),
+    fill: options.fill || 'forwards',
+  };
+
+  return el.animate(keyframes, timing);
+}
+
+<span class="c">// Usage:</span>
+createAnimation(card, {
+  keyframes: {
+    transform: ['translateX(-60px)', 'translateX(0)'],
+    opacity: [0, 1],
+  },
+  duration: 500,
+});</pre>
+
+    <pre class="code"><span class="c">// ── Cancel running animations when setting changes ──</span>
+
+const activeAnimations = new Set();
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+motionQuery.addEventListener('change', (e) => {
+  if (e.matches) {
+    <span class="c">// Reduced motion enabled → finish all animations immediately</span>
+    activeAnimations.forEach(anim => {
+      anim.finish();  <span class="c">// Jump to final state (not cancel!)</span>
+    });
+    activeAnimations.clear();
+  }
+});
+
+<span class="c">// When you create an animation:</span>
+function trackedAnimate(el, keyframes, timing) {
+  const anim = el.animate(keyframes, timing);
+  activeAnimations.add(anim);
+  anim.finished.then(() => activeAnimations.delete(anim));
+  return anim;
+}</pre>
+
+    <div class="warning">
+      <strong>Important:</strong> use <code>anim.finish()</code> not <code>anim.cancel()</code>
+      when reduced-motion activates. <code>cancel()</code> resets the element to its initial state —
+      the user would see a visual flash. <code>finish()</code> jumps directly to the final state.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 6. SCROLL ANIMATIONS AND REDUCED MOTION                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#4ade80;">6. Scroll animations and reduced-motion</h2>
+    <p>
+      Scroll-driven animations (ScrollTimeline, ViewTimeline) are a special case.
+      The motion is <strong>controlled by the user</strong> — they're the one scrolling.
+      Should we still disable them?
+    </p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0;">
+      <div style="padding:16px;background:#0a1a0a;border:1px solid #166534;border-radius:10px;">
+        <div style="font-weight:700;color:#4ade80;margin-bottom:8px;">Keep with reduced-motion</div>
+        <ul style="font-size:12px;color:#aaa;padding-left:16px;">
+          <li>Scroll progress bar</li>
+          <li>Opacity changes (fade in/out)</li>
+          <li>Position indicators</li>
+          <li>Subtle color changes</li>
+        </ul>
+      </div>
+      <div style="padding:16px;background:#1a0a0a;border:1px solid #7f1d1d;border-radius:10px;">
+        <div style="font-weight:700;color:#fca5a5;margin-bottom:8px;">Remove with reduced-motion</div>
+        <ul style="font-size:12px;color:#aaa;padding-left:16px;">
+          <li>Parallax (opposite movement)</li>
+          <li>Scroll-driven rotation</li>
+          <li>Large displacements (translateX/Y)</li>
+          <li>Scroll-driven scale</li>
+        </ul>
+      </div>
+    </div>
+
+    <pre class="code"><span class="c">// ── ScrollTimeline / ViewTimeline with reduced-motion ──</span>
+
+const motionOK = !prefersReducedMotion();
+
+<span class="c">// Progress bar: always OK</span>
+progressBar.animate(
+  { transform: ['scaleX(0)', 'scaleX(1)'] },
+  { timeline: new ScrollTimeline({ source: document.documentElement }) },
+);
+
+<span class="c">// Parallax: only if motion is allowed</span>
+if (motionOK) {
+  heroImage.animate(
+    { transform: ['translateY(-50px)', 'translateY(50px)'] },
+    { timeline: new ScrollTimeline({ source: document.documentElement }),
+      fill: 'both' },
+  );
+}
+
+<span class="c">// ViewTimeline: adapt the animation</span>
+cards.forEach((card) => {
+  const keyframes = motionOK
+    ? { transform: ['translateY(30px)', 'translateY(0)'], opacity: [0, 1] }
+    : { opacity: [0, 1] };  <span class="c">// Just the fade, no displacement</span>
+
+  card.animate(keyframes, {
+    timeline: new ViewTimeline({ subject: card }),
+    rangeStart: 'entry 0%',
+    rangeEnd: 'entry 100%',
+    fill: 'both',
+  });
+});</pre>
+
+    <pre class="code"><span class="c">// ── IntersectionObserver — already safe by nature ──</span>
+<span class="c">// It only triggers a callback, no automatic animation</span>
+<span class="c">// It's YOU who decides what to do in the callback</span>
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (entry.isIntersecting) {
+      if (prefersReducedMotion()) {
+        entry.target.style.opacity = '1';  <span class="c">// Instant</span>
+      } else {
+        entry.target.animate(
+          { opacity: [0, 1], transform: ['translateY(20px)', 'none'] },
+          { duration: 400, fill: 'forwards' },
+        );
+      }
+    }
+  });
+}, { threshold: 0.1 });</pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 7. LIVE SCROLL DEMO                                                 -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#c4b5fd;">7. Live demo — scroll reveal with and without reduced-motion</h2>
+    <p>
+      Enable the <strong>"Simulate reduced-motion"</strong> toggle in the top right, then click <strong>Replay</strong>
+      to see the difference. Without reduction: staggered vertical slide + fade.
+      With reduction: instant fade (no motion).
+    </p>
+
+    <div class="demo-area">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+        <button onclick="replayScrollCards()" style="padding:8px 16px;border:1px solid #7c3aed;border-radius:6px;background:#1a0a2e;color:#c4b5fd;cursor:pointer;font-weight:600;">Replay</button>
+        <span style="font-size:12px;color:#888;" id="scrollModeLabel">Mode: <span style="color:#4ade80;font-weight:700;">no-preference</span> → slide + fade</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;" id="scrollCards">
+        <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
+          <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Card 1</div>
+          <div style="font-size:13px;color:#aaa;">IntersectionObserver detects viewport entry, WAAPI animates the reveal.</div>
+        </div>
+        <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
+          <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Card 2</div>
+          <div style="font-size:13px;color:#aaa;">Each card appears with a delay (stagger) for a sequential effect.</div>
+        </div>
+        <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
+          <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Card 3</div>
+          <div style="font-size:13px;color:#aaa;">With reduced-motion: cards appear with a quick fade, no vertical movement.</div>
+        </div>
+        <div class="scroll-card" style="opacity:0;padding:20px;border:1px solid #333;border-radius:10px;background:#1a1a2e;">
+          <div style="font-weight:700;color:#c4b5fd;margin-bottom:6px;">Card 4</div>
+          <div style="font-size:13px;color:#aaa;">The result looks identical, but without triggering vestibular disorders.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 8. WHAT TO KEEP, WHAT TO REMOVE                                     -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">8. What to keep, what to remove?</h2>
+    <p>
+      "Reduced motion" doesn't mean "no animation". The rule:
+      <strong>remove the motion, keep the feedback</strong>.
+    </p>
+
+    <div style="overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+      <thead>
+        <tr>
+          <th style="text-align:left;padding:10px;border-bottom:2px solid #444;color:#e5e5e5;font-size:12px;">Animation</th>
+          <th style="text-align:left;padding:10px;border-bottom:2px solid #444;color:#e5e5e5;font-size:12px;">Normal</th>
+          <th style="text-align:left;padding:10px;border-bottom:2px solid #444;color:#e5e5e5;font-size:12px;">Reduced motion</th>
+          <th style="text-align:left;padding:10px;border-bottom:2px solid #444;color:#e5e5e5;font-size:12px;">Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Slide in</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translate + fade</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">fade only</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Motion causes problems, fading doesn't</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Bounce / Spring</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scale bounce</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">fade only</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Bouncing is rapid repetitive movement</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Parallax</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translateY</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-red">removed</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Movement opposite to scroll = very disorienting</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Pulse / Glow</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">continuous pulse</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">static glow</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Continuous animation is distracting, static glow is enough</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Spinner</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">fast rotation</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">slow rotation</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Functional indicator — removing it would be worse</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Progress bar</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scaleX</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">scaleX</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Slow motion, user-controlled, functional</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Hover card</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">translateY + shadow</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-amber">shadow only</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Hover feedback stays, but without displacement</td>
+        </tr>
+        <tr>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;">Auto carousel</td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-green">auto slide</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#bbb;"><span class="tag tag-red">removed</span></td>
+          <td style="padding:10px;border-bottom:1px solid #222;color:#888;font-size:12px;">Uncontrolled automatic motion → remove</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <pre class="code"><span class="c">// ── Simple rule ──</span>
+
+<span class="good">// KEEP:</span>
+<span class="c">// - Opacity changes (fade)</span>
+<span class="c">// - Color changes</span>
+<span class="c">// - Functional indicators (spinners, progress bars)</span>
+<span class="c">// - User-controlled animations (scroll, hover)</span>
+<span class="c">//   → but without large displacements</span>
+
+<span class="bad">// REMOVE or REDUCE:</span>
+<span class="c">// - Displacements (translate, left/top)</span>
+<span class="c">// - Rotations</span>
+<span class="c">// - Rapid scale (bounce, spring)</span>
+<span class="c">// - Parallax</span>
+<span class="c">// - Automatic looping animations</span>
+<span class="c">// - Auto carousels/sliders</span></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 9. SUMMARY                                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section" style="border-color:#7c3aed;">
+    <h2 style="color:#c4b5fd;">9. Summary — the rules</h2>
+
+    <pre class="code"><span class="c">// ── The 6 rules of prefers-reduced-motion ──</span>
+
+<span class="good">// 1. Always check prefers-reduced-motion</span>
+<span class="c">//    CSS: @media (prefers-reduced-motion: reduce) { ... }</span>
+<span class="c">//    JS:  matchMedia('(prefers-reduced-motion: reduce)').matches</span>
+
+<span class="good">// 2. Prefer the "no-preference" approach (motion opt-in)</span>
+<span class="c">//    @media (prefers-reduced-motion: no-preference) { .anim { ... } }</span>
+<span class="c">//    → Safe by default if the browser doesn't support the query</span>
+
+<span class="good">// 3. Replace, don't remove</span>
+<span class="c">//    translate → opacity (fade)</span>
+<span class="c">//    bounce → fade</span>
+<span class="c">//    parallax → nothing (static)</span>
+<span class="c">//    spinner → slower spinner (functional!)</span>
+
+<span class="good">// 4. Listen for real-time changes</span>
+<span class="c">//    matchMedia(...).addEventListener('change', callback)</span>
+<span class="c">//    The user can change the setting WHILE browsing</span>
+
+<span class="good">// 5. WAAPI: check BEFORE creating the animation</span>
+<span class="c">//    const motionOK = !prefersReducedMotion();</span>
+<span class="c">//    if (motionOK) { el.animate(...) } else { el.animate(fade) }</span>
+
+<span class="good">// 6. finish() not cancel() when reduced-motion activates</span>
+<span class="c">//    cancel() → visual flash (back to initial state)</span>
+<span class="c">//    finish() → jumps to final state (invisible to user)</span>
+
+<span class="c">// ── Quick checklist ──</span>
+<span class="c">// □ Media query @media (prefers-reduced-motion: reduce) in CSS</span>
+<span class="c">// □ matchMedia() check in JS for WAAPI/rAF</span>
+<span class="c">// □ Listener addEventListener('change') for live changes</span>
+<span class="c">// □ Fade fallback for motion animations</span>
+<span class="c">// □ Spinners/progress bars kept (functional)</span>
+<span class="c">// □ Parallax and auto carousels disabled</span>
+<span class="c">// □ Tested with DevTools → Rendering → prefers-reduced-motion: reduce</span></pre>
+
+    <div style="display:flex;gap:12px;margin-top:16px;">
+      <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion" style="color:#c4b5fd;font-size:13px;text-decoration:none;border:1px solid #333;padding:6px 12px;border-radius:6px;">MDN: prefers-reduced-motion</a>
+      <a href="https://caniuse.com/prefers-reduced-motion" style="color:#4ade80;font-size:13px;text-decoration:none;border:1px solid #333;padding:6px 12px;border-radius:6px;">Can I Use (97%+ support)</a>
+      <a href="https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions.html" style="color:#fbbf24;font-size:13px;text-decoration:none;border:1px solid #333;padding:6px 12px;border-radius:6px;">WCAG 2.3.3</a>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// Simulator toggle — emulates prefers-reduced-motion
+// ════════════════════════════════════════
+let simulatedReduced = false;
+
+function isReducedMotion() {
+  if (simulatedReduced) return true;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function toggleReducedMotion() {
+  simulatedReduced = document.getElementById('reduceToggle').checked;
+  updateMotionStatus();
+  applyReducedMotion();
+  rerunAllDemos();
+}
+
+function updateMotionStatus() {
+  const status = document.getElementById('motionStatus');
+  const reduced = isReducedMotion();
+  status.textContent = reduced ? 'reduce' : 'no-preference';
+  status.style.color = reduced ? '#f87171' : '#4ade80';
+  if (reduced) {
+    document.body.classList.add('reduced-motion');
+  } else {
+    document.body.classList.remove('reduced-motion');
+  }
+}
+
+// Listen for real OS changes too
+window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+  updateMotionStatus();
+  applyReducedMotion();
+  rerunAllDemos();
+});
+
+function applyReducedMotion() {
+  const reduced = isReducedMotion();
+  // Spinner
+  const spinner = document.getElementById('spinnerEl');
+  if (reduced) {
+    spinner.style.animation = 'spin 3s linear infinite';
+    document.getElementById('spinnerLabel').textContent = 'Loading... (slowed rotation)';
+  } else {
+    spinner.style.animation = 'spin 0.8s linear infinite';
+    document.getElementById('spinnerLabel').textContent = 'Loading...';
+  }
+  // Pulse
+  updatePulseDemo();
+  // Scroll cards
+  setupScrollCards();
+}
+
+// ════════════════════════════════════════
+// Demo A: Slide In
+// ════════════════════════════════════════
+function runSlideDemo() {
+  const container = document.getElementById('slideContainer');
+  container.innerHTML = '';
+  const reduced = isReducedMotion();
+  for (let i = 0; i < 5; i++) {
+    const el = document.createElement('div');
+    const hue = (i / 5) * 360;
+    el.style.cssText = `width:60px;height:60px;border-radius:10px;background:hsl(${hue},70%,50%);opacity:0;`;
+    container.appendChild(el);
+    setTimeout(() => {
+      if (reduced) {
+        el.animate({ opacity: [0, 1] }, { duration: 150, fill: 'forwards', delay: 0 });
+      } else {
+        el.animate(
+          { transform: ['translateX(-60px)', 'translateX(0)'], opacity: [0, 1] },
+          { duration: 400, easing: 'ease-out', fill: 'forwards' },
+        );
+      }
+    }, i * 100);
+  }
+}
+
+// ════════════════════════════════════════
+// Demo B: Bounce In
+// ════════════════════════════════════════
+function runBounceDemo() {
+  const container = document.getElementById('bounceContainer');
+  container.innerHTML = '';
+  const reduced = isReducedMotion();
+  for (let i = 0; i < 5; i++) {
+    const el = document.createElement('div');
+    const hue = 200 + (i / 5) * 160;
+    el.style.cssText = `width:60px;height:60px;border-radius:50%;background:hsl(${hue},70%,50%);opacity:0;`;
+    container.appendChild(el);
+    setTimeout(() => {
+      if (reduced) {
+        el.animate({ opacity: [0, 1] }, { duration: 150, fill: 'forwards' });
+      } else {
+        el.animate(
+          [
+            { transform: 'scale(0)', opacity: 0 },
+            { transform: 'scale(1.15)', opacity: 1, offset: 0.5 },
+            { transform: 'scale(0.95)', opacity: 1, offset: 0.7 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          { duration: 500, easing: 'ease-out', fill: 'forwards' },
+        );
+      }
+    }, i * 120);
+  }
+}
+
+// ════════════════════════════════════════
+// Demo C: Pulse
+// ════════════════════════════════════════
+let pulseAnims = [];
+
+function updatePulseDemo() {
+  const container = document.getElementById('pulseContainer');
+  pulseAnims.forEach(a => a.cancel());
+  pulseAnims = [];
+  container.innerHTML = '';
+
+  const reduced = isReducedMotion();
+  for (let i = 0; i < 6; i++) {
+    const el = document.createElement('div');
+    const hue = (i / 6) * 360;
+    el.style.cssText = `width:48px;height:48px;border-radius:10px;background:hsl(${hue},70%,50%);`;
+    if (reduced) {
+      el.style.boxShadow = `0 0 12px 4px hsla(${hue},70%,50%,0.4)`;
+    } else {
+      const anim = el.animate(
+        [
+          { boxShadow: `0 0 0 0 hsla(${hue},70%,50%,0.6)` },
+          { boxShadow: `0 0 20px 10px hsla(${hue},70%,50%,0.2)` },
+          { boxShadow: `0 0 0 0 hsla(${hue},70%,50%,0.6)` },
+        ],
+        { duration: 1500, iterations: Infinity },
+      );
+      pulseAnims.push(anim);
+    }
+    container.appendChild(el);
+  }
+}
+
+// ════════════════════════════════════════
+// Demo D: Spinner
+// ════════════════════════════════════════
+// Initialized in applyReducedMotion()
+
+// ════════════════════════════════════════
+// Demo 7: Scroll reveal cards
+// ════════════════════════════════════════
+let scrollCardAnims = [];
+
+function updateScrollModeLabel() {
+  const label = document.getElementById('scrollModeLabel');
+  const reduced = isReducedMotion();
+  label.innerHTML = reduced
+    ? 'Mode: <span style="color:#f87171;font-weight:700;">reduce</span> → fade only (no motion)'
+    : 'Mode: <span style="color:#4ade80;font-weight:700;">no-preference</span> → slide + fade';
+}
+
+function replayScrollCards() {
+  // Cancel any running animations
+  scrollCardAnims.forEach(a => a.cancel());
+  scrollCardAnims = [];
+
+  const cards = document.querySelectorAll('.scroll-card');
+  const reduced = isReducedMotion();
+
+  // Reset cards to invisible
+  cards.forEach(c => {
+    c.style.opacity = '0';
+    c.style.transform = reduced ? '' : 'translateY(60px)';
+  });
+
+  // Animate each card with stagger
+  cards.forEach((card, i) => {
+    const delay = i * 150;
+    let anim;
+    if (reduced) {
+      anim = card.animate(
+        { opacity: [0, 1] },
+        { duration: 200, fill: 'forwards', delay },
+      );
+    } else {
+      anim = card.animate(
+        { opacity: [0, 1], transform: ['translateY(60px)', 'translateY(0)'] },
+        { duration: 600, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards', delay },
+      );
+    }
+    scrollCardAnims.push(anim);
+  });
+
+  updateScrollModeLabel();
+}
+
+function setupScrollCards() {
+  updateScrollModeLabel();
+  replayScrollCards();
+}
+
+// ════════════════════════════════════════
+// Rerun all demos when toggle changes
+// ════════════════════════════════════════
+function rerunAllDemos() {
+  runSlideDemo();
+  runBounceDemo();
+  updatePulseDemo();
+}
+
+// ════════════════════════════════════════
+// Init
+// ════════════════════════════════════════
+updateMotionStatus();
+applyReducedMotion();
+runSlideDemo();
+runBounceDemo();
+setupScrollCards();
+</script>
+</body>
+</html>

@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 3 — ViewTimeline (visibility)</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; }
+
+.banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 24px; background: #d97706; color: #fff;
+  font-weight: 700; font-size: 14px; text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+.explanation {
+  max-width: 700px; margin: 80px auto 40px; padding: 24px;
+  line-height: 1.7; font-size: 15px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+}
+.explanation h2 { color: #fbbf24; margin-bottom: 12px; font-size: 18px; }
+.explanation p { margin-bottom: 12px; }
+.explanation code { background: #2a2a4a; padding: 2px 6px; border-radius: 4px; color: #fde68a; font-size: 13px; }
+.explanation .key { color: #f97316; font-weight: 600; }
+
+.content { max-width: 700px; margin: 0 auto; padding: 0 20px 40px; }
+
+.range-diagram {
+  margin: 24px 0; padding: 20px; background: #111; border-radius: 12px;
+  border: 1px solid #333; font-family: monospace; font-size: 13px;
+  line-height: 1.8; color: #888;
+}
+.range-diagram .label { color: #fbbf24; font-weight: 600; }
+.range-diagram .viewport { color: #4ade80; }
+
+.spacer { height: 80vh; display: flex; align-items: center; justify-content: center; color: #333; font-size: 24px; }
+
+.card {
+  margin: 40px 0; padding: 32px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+}
+.card h3 { font-size: 18px; margin-bottom: 8px; }
+.card .range-label {
+  display: inline-block; padding: 2px 10px; border-radius: 4px;
+  font-size: 12px; font-weight: 600; margin-bottom: 12px;
+}
+.card p { line-height: 1.7; color: #aaa; font-size: 14px; }
+
+.range-entry .range-label { background: #166534; color: #4ade80; }
+.range-cover .range-label { background: #1e3a5f; color: #60a5fa; }
+.range-contain .range-label { background: #4c1d95; color: #c4b5fd; }
+.range-exit .range-label { background: #9a3412; color: #fdba74; }
+
+.demo-box {
+  width: 100%; height: 60px; border-radius: 8px; margin-top: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 14px;
+}
+
+pre.code {
+  background: #111; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 13px; color: #fde68a; overflow-x: auto;
+  max-width: 700px; margin: 24px auto; line-height: 1.6;
+}
+pre.code .comment { color: #666; }
+pre.code .highlight { color: #f97316; }
+
+.gallery { display: flex; flex-direction: column; gap: 24px; margin: 40px 0; }
+.gallery .item {
+  padding: 24px; border-radius: 12px; border: 1px solid #333;
+  background: #111; display: flex; align-items: center; gap: 20px;
+}
+.gallery .item .icon {
+  width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
+}
+.gallery .item .text h4 { margin-bottom: 4px; }
+.gallery .item .text p { color: #888; font-size: 13px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../3-view-timeline.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 3 — <code>ViewTimeline</code>: element visibility drives the animation
+</div>
+
+<div class="content">
+  <div class="explanation">
+    <h2>ViewTimeline — what is it?</h2>
+    <p>
+      Unlike ScrollTimeline which follows the <span class="key">global scroll position</span>,
+      ViewTimeline follows the <span class="key">visibility of a specific element</span>
+      in the viewport.
+    </p>
+    <p>
+      Progress goes from 0% (the element starts entering) to 100% (it has completely left).
+      No pixel positions to manage — the browser calculates everything automatically.
+    </p>
+    <p>
+      The real power: <span class="key">named ranges</span>.
+      Instead of saying "animate from 200px to 800px", you say
+      <code>rangeStart: 'entry 0%'</code> — "start when the element enters".
+      The code is <span class="key">declarative and responsive</span> (no need to
+      recalculate positions on resize).
+    </p>
+  </div>
+
+  <div class="range-diagram">
+    <div>                    <span class="viewport">┌─── Viewport ───┐</span></div>
+    <div>                    <span class="viewport">│</span>                 <span class="viewport">│</span></div>
+    <div><span class="label">entry 0%</span>   ─ ─ ─ ─<span class="viewport">│</span>  ┌──────────┐  <span class="viewport">│</span>  ← element's bottom edge touches viewport bottom</div>
+    <div>                    <span class="viewport">│</span>  │ ELEMENT  │  <span class="viewport">│</span></div>
+    <div><span class="label">entry 100%</span> ─ ─ ─ ─<span class="viewport">│</span>  └──────────┘  <span class="viewport">│</span>  ← element is fully visible</div>
+    <div><span class="label">contain</span>    ─ ─ ─ ─<span class="viewport">│</span>  └──────────┘  <span class="viewport">│</span>  ← element is completely inside the viewport</div>
+    <div><span class="label">exit 0%</span>    ─ ─ ─ ─<span class="viewport">│</span>  ┌──────────┐  <span class="viewport">│</span>  ← element starts exiting from the top</div>
+    <div>                    <span class="viewport">│</span>  │ ELEMENT  │  <span class="viewport">│</span></div>
+    <div><span class="label">exit 100%</span>  ─ ─ ─ ─<span class="viewport">│</span>  └──────────┘  <span class="viewport">│</span>  ← element has completely left</div>
+    <div>                    <span class="viewport">│</span>                 <span class="viewport">│</span></div>
+    <div>                    <span class="viewport">└─────────────────┘</span></div>
+    <div style="margin-top:12px;"><span class="label">cover</span> = the entire cycle (entry 0% → exit 100%)</div>
+  </div>
+
+  <pre class="code"><span class="comment">// ViewTimeline: the element ITSELF drives its animation</span>
+const card = document.querySelector('.card');
+
+card.animate(
+  [
+    { opacity: 0, transform: 'translateY(60px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({
+      <span class="highlight">subject: card,</span>
+      <span class="highlight">inset: [CSS.percent(20), CSS.percent(20)],  // shrink the zone by 20%</span>
+    }),
+    <span class="highlight">rangeStart: 'entry 0%',    // start when the element enters</span>
+    <span class="highlight">rangeEnd: 'entry 100%',    // end when it's fully visible</span>
+  },
+);
+
+<span class="comment">// inset shrinks the viewport detection zone:</span>
+<span class="comment">// [20%, 20%] = ignore the top and bottom 20%</span>
+<span class="comment">// → the animation plays in the comfortable reading zone</span></pre>
+
+  <!-- INSET section -->
+  <div class="card" style="border-color:#555;margin-top:40px;">
+    <h3 style="color:#fbbf24;">Zoom on <code style="background:#2a2a4a;padding:2px 8px;border-radius:4px;color:#fde68a;">inset</code></h3>
+    <p>
+      By default, ViewTimeline considers the viewport = <strong>the entire screen</strong>.
+      The animation starts when the element touches the very <em>bottom</em> edge — often outside the user's field of vision.
+    </p>
+    <p>
+      <code>inset</code> <strong>virtually shrinks the viewport</strong> so animations trigger in a comfortable zone.
+      It's like adding <code>padding</code> inside the viewport.
+    </p>
+
+    <div class="range-diagram" style="font-size:12px;line-height:2;">
+      <div style="display:flex;gap:40px;">
+        <div style="flex:1;">
+          <div style="color:#f87171;font-weight:600;margin-bottom:8px;">Without inset (default)</div>
+          <div><span class="viewport">┌────────────────────┐</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>  <span class="label">← entry 0% here</span>  <span class="viewport">│</span>  <span style="color:#f87171;">not visible!</span></div>
+          <div><span class="viewport">└────────────────────┘</span></div>
+        </div>
+        <div style="flex:1;">
+          <div style="color:#4ade80;font-weight:600;margin-bottom:8px;">With inset [20%, 20%]</div>
+          <div><span class="viewport">┌────────────────────┐</span></div>
+          <div><span class="viewport">│</span> <span style="color:#555;">░░░ 20% ignored ░░░</span> <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span> ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span>  active zone (60%) <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span> ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ <span class="viewport">│</span></div>
+          <div><span class="viewport">│</span> <span style="color:#555;">░░░ 20% ignored ░░░</span> <span class="viewport">│</span>  <span class="label">← entry 0% here</span>  <span style="color:#4ade80;">visible!</span></div>
+          <div><span class="viewport">│</span>                    <span class="viewport">│</span></div>
+          <div><span class="viewport">└────────────────────┘</span></div>
+        </div>
+      </div>
+    </div>
+
+    <p style="font-size:13px;color:#aaa;margin-top:16px;">Compare the two boxes below — scroll slowly and observe when each animation starts:</p>
+
+    <div style="display:flex;gap:16px;margin-top:12px;">
+      <div style="flex:1;">
+        <div style="font-size:12px;color:#f87171;font-weight:600;margin-bottom:6px;">Without inset</div>
+        <div class="demo-box" style="background:#991b1b;color:#fca5a5;" id="noInsetBox">
+          I animate from the edge
+        </div>
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:12px;color:#4ade80;font-weight:600;margin-bottom:6px;">With inset [20%, 20%]</div>
+        <div class="demo-box" style="background:#166534;color:#86efac;" id="withInsetBox">
+          I animate in the comfortable zone
+        </div>
+      </div>
+    </div>
+
+    <pre class="code"><span class="comment">// ❌ Without inset — animation starts at the extreme viewport edge</span>
+new ViewTimeline({
+  subject: card,
+  <span class="comment">// no inset → entire viewport is the detection zone</span>
+});
+
+<span class="comment">// ✅ With inset — shrinks the detection zone</span>
+new ViewTimeline({
+  subject: card,
+  <span class="highlight">inset: [CSS.percent(20), CSS.percent(20)],</span>
+});
+<span class="comment">// [top, bottom] → ignore 20% at top and 20% at bottom</span>
+<span class="comment">// The animation plays in the central 60% of the viewport</span>
+
+<span class="comment">// ── inset syntax ──</span>
+<span class="comment">// 1 value  → applied everywhere:  inset: CSS.percent(15)</span>
+<span class="comment">// 2 values → [top, bottom]:       inset: [CSS.percent(20), CSS.percent(10)]</span>
+<span class="comment">//</span>
+<span class="comment">// You can also use pixels:</span>
+<span class="comment">// inset: [CSS.px(100), CSS.px(50)]  → ignore 100px top, 50px bottom</span>
+<span class="comment">//</span>
+<span class="comment">// ── CSS equivalent ──</span>
+<span class="comment">// animation-timeline: view();</span>
+<span class="comment">// view-timeline-inset: 20% 20%;</span>
+<span class="comment">//</span>
+<span class="comment">// ── When to use it? ──</span>
+<span class="comment">// • Reveal animations: inset ~15-25% so the animation</span>
+<span class="comment">//   is visible when it starts</span>
+<span class="comment">// • Parallax: inset 0 (you want to cover the entire viewport)</span>
+<span class="comment">// • Exit animations: inset only at top to</span>
+<span class="comment">//   delay the fade-out</span></pre>
+  </div>
+
+  <div class="spacer">↓ Scroll to see the 4 ranges in action ↓</div>
+
+  <!-- ENTRY range demo -->
+  <div class="card range-entry" id="cardEntry">
+    <span class="range-label">entry 0% → entry 100%</span>
+    <h3>Range: entry</h3>
+    <p>The animation plays <strong>while the element enters</strong> the viewport (from the bottom). When it's fully visible, the animation is at 100%. Perfect for <strong>reveal animations</strong>.</p>
+    <div class="demo-box" style="background:#166534;color:#4ade80;" id="entryBox">
+      I slide up as I enter
+    </div>
+
+    <pre class="code"><span class="comment">// entry: animate while the element ENTERS the viewport</span>
+card.animate(
+  [
+    { opacity: 0, transform: 'translateY(60px)' },  <span class="comment">// invisible, offset</span>
+    { opacity: 1, transform: 'translateY(0)' },     <span class="comment">// visible, in place</span>
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: card, ...INSET }),
+    <span class="highlight">rangeStart: 'entry 0%',</span>    <span class="comment">// bottom edge touches viewport</span>
+    <span class="highlight">rangeEnd: 'entry 100%',</span>    <span class="comment">// element fully visible</span>
+  },
+);</pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- COVER range demo -->
+  <div class="card range-cover" id="cardCover">
+    <span class="range-label">cover 0% → cover 100%</span>
+    <h3>Range: cover</h3>
+    <p>The animation plays during the <strong>entire traversal</strong>: from entry to complete exit. It's the widest range. Useful for <strong>parallax</strong> or reading indicators.</p>
+    <div class="demo-box" style="background:#1e3a5f;color:#60a5fa;position:relative;overflow:hidden;">
+      <div id="coverBar" style="position:absolute;left:0;top:0;bottom:0;background:#2563eb;border-radius:inherit;"></div>
+      <span style="position:relative;z-index:1;">Cover progress bar</span>
+    </div>
+
+    <pre class="code"><span class="comment">// cover: animate during the ENTIRE traversal (entry → exit)</span>
+coverBar.animate(
+  { <span class="highlight">width: ['0%', '100%'],</span> },
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: card, ...INSET }),
+    <span class="highlight">rangeStart: 'cover 0%',</span>    <span class="comment">// starts entering</span>
+    <span class="highlight">rangeEnd: 'cover 100%',</span>    <span class="comment">// has completely left</span>
+  },
+);
+
+<span class="comment">// cover is the widest range:</span>
+<span class="comment">// cover 0%   = entry 0%   (bottom edge touches viewport)</span>
+<span class="comment">// cover 100% = exit 100%  (top edge has left)</span></pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- CONTAIN range demo -->
+  <div class="card range-contain" id="cardContain">
+    <span class="range-label">contain 0% → contain 100%</span>
+    <h3>Range: contain</h3>
+    <p>The animation only plays when the element is <strong>fully visible</strong> in the viewport. Starts after entry, ends before exit. Ideal for animations that must be seen <strong>in their entirety</strong>.</p>
+    <div class="demo-box" style="background:#4c1d95;color:#c4b5fd;" id="containBox">
+      I pulse when fully visible
+    </div>
+
+    <pre class="code"><span class="comment">// contain: animate ONLY when the element is 100% visible</span>
+box.animate(
+  [
+    { transform: 'scale(1)',    background: '#4c1d95' },
+    { transform: 'scale(1.05)', background: '#6d28d9', <span class="highlight">offset: 0.5</span> },
+    { transform: 'scale(1)',    background: '#4c1d95' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: card, ...INSET }),
+    <span class="highlight">rangeStart: 'contain 0%',</span>   <span class="comment">// element fully inside viewport</span>
+    <span class="highlight">rangeEnd: 'contain 100%',</span>   <span class="comment">// element starts being clipped</span>
+  },
+);
+
+<span class="comment">// contain is the most restrictive range:</span>
+<span class="comment">// It only triggers if the element fits entirely</span>
+<span class="comment">// inside the viewport. If the element is taller than the</span>
+<span class="comment">// viewport, contain never triggers!</span></pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- EXIT range demo -->
+  <div class="card range-exit" id="cardExit">
+    <span class="range-label">exit 0% → exit 100%</span>
+    <h3>Range: exit</h3>
+    <p>The animation plays <strong>while the element exits</strong> the viewport (from the top). Opposite of entry. Perfect for <strong>fade-out on leave</strong>.</p>
+    <div class="demo-box" style="background:#9a3412;color:#fdba74;" id="exitBox">
+      I fade out as I exit
+    </div>
+
+    <pre class="code"><span class="comment">// exit: animate while the element EXITS the viewport</span>
+card.animate(
+  [
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+    { opacity: 0, transform: 'translateY(-40px) scale(0.95)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: card, ...INSET }),
+    <span class="highlight">rangeStart: 'exit 0%',</span>    <span class="comment">// element starts exiting from the top</span>
+    <span class="highlight">rangeEnd: 'exit 100%',</span>    <span class="comment">// element has completely left</span>
+  },
+);
+
+<span class="comment">// Summary of the 4 ranges:</span>
+<span class="comment">// entry   = during entry (bottom → visible)</span>
+<span class="comment">// contain = while 100% visible</span>
+<span class="comment">// exit    = during exit (visible → top)</span>
+<span class="comment">// cover   = entry + contain + exit (entire cycle)</span></pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- Gallery with staggered reveal -->
+  <h2 style="text-align:center;margin:40px 0 16px;color:#fbbf24;">Gallery — staggered reveal with ViewTimeline</h2>
+  <p style="text-align:center;color:#888;font-size:14px;margin-bottom:24px;">Each card has its own ViewTimeline. They animate independently as they enter.</p>
+
+  <div class="gallery" id="gallery">
+    <div class="item">
+      <div class="icon" style="background:#8b5cf6;"></div>
+      <div class="text"><h4>Compositing (GPU)</h4><p>transform, opacity — the fastest, no repaint</p></div>
+    </div>
+    <div class="item">
+      <div class="icon" style="background:#ec4899;"></div>
+      <div class="text"><h4>Paint (CPU)</h4><p>background-color, box-shadow — repaint but no reflow</p></div>
+    </div>
+    <div class="item">
+      <div class="icon" style="background:#f59e0b;"></div>
+      <div class="text"><h4>Layout (CPU)</h4><p>width, height, margin — full reflow, the most expensive</p></div>
+    </div>
+    <div class="item">
+      <div class="icon" style="background:#10b981;"></div>
+      <div class="text"><h4>ViewTimeline</h4><p>Zero JS per frame — the browser animates on the compositor thread</p></div>
+    </div>
+    <div class="item">
+      <div class="icon" style="background:#6366f1;"></div>
+      <div class="text"><h4>ScrollTimeline</h4><p>Scroll drives the progress — no listener, no rAF</p></div>
+    </div>
+  </div>
+
+  <div class="spacer" style="height:50vh;">end</div>
+</div>
+
+<script>
+const INSET = { inset: [CSS.percent(20), CSS.percent(20)] };
+
+// ── Inset comparison demo ──
+const noInsetBox = document.getElementById('noInsetBox');
+const withInsetBox = document.getElementById('withInsetBox');
+
+noInsetBox.animate(
+  [
+    { opacity: 0, transform: 'translateX(-60px)' },
+    { opacity: 1, transform: 'translateX(0)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: noInsetBox }),
+    rangeStart: 'entry 0%',
+    rangeEnd: 'entry 100%',
+  },
+);
+
+withInsetBox.animate(
+  [
+    { opacity: 0, transform: 'translateX(-60px)' },
+    { opacity: 1, transform: 'translateX(0)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: withInsetBox, ...INSET }),
+    rangeStart: 'entry 0%',
+    rangeEnd: 'entry 100%',
+  },
+);
+
+// ── Entry range ──
+const cardEntry = document.getElementById('cardEntry');
+cardEntry.animate(
+  [
+    { opacity: 0, transform: 'translateY(60px)' },
+    { opacity: 1, transform: 'translateY(0)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: cardEntry, ...INSET }),
+    rangeStart: 'entry 0%',
+    rangeEnd: 'entry 100%',
+  },
+);
+
+// ── Cover range ──
+const coverBar = document.getElementById('coverBar');
+const cardCover = document.getElementById('cardCover');
+coverBar.animate(
+  { width: ['0%', '100%'] },
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: cardCover, ...INSET }),
+    rangeStart: 'cover 0%',
+    rangeEnd: 'cover 100%',
+  },
+);
+
+// ── Contain range ──
+const containBox = document.getElementById('containBox');
+const cardContain = document.getElementById('cardContain');
+containBox.animate(
+  [
+    { transform: 'scale(1)', background: '#4c1d95' },
+    { transform: 'scale(1.05)', background: '#6d28d9', offset: 0.5 },
+    { transform: 'scale(1)', background: '#4c1d95' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: cardContain, ...INSET }),
+    rangeStart: 'contain 0%',
+    rangeEnd: 'contain 100%',
+  },
+);
+
+// ── Exit range ──
+const cardExit = document.getElementById('cardExit');
+cardExit.animate(
+  [
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+    { opacity: 0, transform: 'translateY(-40px) scale(0.95)' },
+  ],
+  {
+    fill: 'both',
+    timeline: new ViewTimeline({ subject: cardExit, ...INSET }),
+    rangeStart: 'exit 0%',
+    rangeEnd: 'exit 100%',
+  },
+);
+
+// ── Gallery ──
+document.querySelectorAll('#gallery .item').forEach((item) => {
+  item.animate(
+    [
+      { opacity: 0, transform: 'translateX(-40px)' },
+      { opacity: 1, transform: 'translateX(0)' },
+    ],
+    {
+      fill: 'both',
+      timeline: new ViewTimeline({ subject: item, ...INSET }),
+      rangeStart: 'entry 0%',
+      rangeEnd: 'entry 100%',
+    },
+  );
+});
+</script>
+</body>
+</html>

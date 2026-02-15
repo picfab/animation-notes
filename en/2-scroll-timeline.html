@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 2 — ScrollTimeline (scroll)</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; }
+
+.banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 24px; background: #16a34a; color: #fff;
+  font-weight: 700; font-size: 14px; text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+.progress-bar {
+  position: fixed; top: 44px; left: 0; right: 0; height: 4px;
+  background: #22c55e; transform-origin: left;
+  transform: scaleX(0); z-index: 10;
+}
+
+.scroll-indicator {
+  position: fixed; bottom: 20px; right: 20px; z-index: 10;
+  font-size: 13px; color: #888; font-variant-numeric: tabular-nums;
+  background: #1a1a2e; padding: 8px 14px; border-radius: 8px; border: 1px solid #333;
+}
+
+.content { max-width: 700px; margin: 0 auto; padding: 0 20px 40px; }
+
+.explanation {
+  max-width: 700px; margin: 80px auto 40px; padding: 24px;
+  line-height: 1.7; font-size: 15px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+}
+.explanation h2 { color: #4ade80; margin-bottom: 12px; font-size: 18px; }
+.explanation p { margin-bottom: 12px; }
+.explanation code { background: #2a2a4a; padding: 2px 6px; border-radius: 4px; color: #86efac; font-size: 13px; }
+.explanation .key { color: #fbbf24; font-weight: 600; }
+
+.section {
+  margin: 40px 0; padding: 32px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+}
+.section h3 { font-size: 18px; margin-bottom: 8px; }
+.section p { line-height: 1.7; color: #aaa; font-size: 14px; margin-bottom: 16px; }
+
+pre.code {
+  background: #0a0a0a; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 12px; color: #86efac; overflow-x: auto;
+  line-height: 1.6; margin: 16px 0 0;
+}
+pre.code .c { color: #555; }
+pre.code .h { color: #fbbf24; }
+
+.spacer { height: 80vh; display: flex; align-items: center; justify-content: center; color: #333; font-size: 24px; }
+
+.parallax-container {
+  position: relative; height: 300px; border-radius: 16px;
+  overflow: hidden; margin: 16px 0 0; border: 1px solid #333;
+}
+.parallax-layer {
+  position: absolute; inset: 0; display: flex;
+  align-items: center; justify-content: center;
+  font-size: 48px; font-weight: 700;
+}
+.parallax-back { background: #1e1b4b; color: #6366f1; }
+.parallax-front { color: #fbbf24; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../2-scroll-timeline.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 2 — <code>ScrollTimeline</code>: scroll replaces time
+</div>
+<div class="progress-bar" id="progressBar"></div>
+<div class="scroll-indicator" id="scrollInfo">Scroll: 0%</div>
+
+<div class="content">
+  <div class="explanation">
+    <h2>ScrollTimeline — what is it?</h2>
+    <p>
+      Instead of time, the <span class="key">scroll position</span> drives
+      the progress. <code>scrollY = 0</code> → 0%, <code>scrollY = max</code> → 100%.
+    </p>
+    <p>
+      <code>duration</code> is <span class="key">ignored</span> — scroll controls
+      the speed. Advantage: <span class="key">zero JS per frame</span>, the browser handles
+      everything on the compositor thread.
+    </p>
+    <p>
+      You can restrict the animation to a sub-portion of scroll with
+      <code>rangeStart</code> / <code>rangeEnd</code>.
+    </p>
+  </div>
+
+  <!-- DEMO 1: Global progress bar -->
+  <div class="section">
+    <h3>1. Global progress bar</h3>
+    <p>The green bar at the top follows the page scroll. No <code>addEventListener('scroll')</code>, no <code>requestAnimationFrame</code>.</p>
+
+    <pre class="code"><span class="c">// Create the timeline linked to page scroll</span>
+const timeline = new ScrollTimeline({
+  <span class="h">source: document.documentElement,</span>  <span class="c">// the scrollable element</span>
+  axis: 'block',                       <span class="c">// vertical axis</span>
+});
+
+<span class="c">// Progress bar: scaleX 0 → 1 over entire scroll</span>
+progressBar.animate(
+  { transform: ['scaleX(0)', 'scaleX(1)'] },
+  {
+    <span class="h">timeline,</span>       <span class="c">// ← scroll replaces time</span>
+    fill: 'both',
+    <span class="c">// duration is IGNORED — scroll drives the progress</span>
+  },
+);</pre>
+  </div>
+
+  <div class="spacer">↓ Scroll to animate ↓</div>
+
+  <!-- DEMO 2: Sub-range rotation -->
+  <div class="section" id="section1">
+    <h3>2. Sub-range — rotation linked to a section</h3>
+    <p>The animation only plays between the moment this section enters the viewport and when it exits. Bounds are calculated in pixels.</p>
+
+    <div style="display:flex;justify-content:center;margin:16px 0;">
+      <div id="square1" style="width:80px;height:80px;background:#8b5cf6;border-radius:12px;"></div>
+    </div>
+
+    <pre class="code"><span class="c">// Constrain the animation to a specific section</span>
+const section = document.getElementById('section1');
+const rect = section.getBoundingClientRect();
+const sectionTop = rect.top + window.scrollY;
+const sectionBottom = sectionTop + rect.height;
+
+const anim = square.animate(
+  { transform: ['rotate(0deg)', 'rotate(720deg)'] },
+  { <span class="h">timeline,</span> fill: 'both' },
+);
+
+<span class="c">// The animation plays ONLY in this scroll range:</span>
+<span class="h">anim.rangeStart = `${sectionTop - window.innerHeight}px`;</span>
+<span class="h">anim.rangeEnd   = `${sectionBottom}px`;</span>
+
+<span class="c">// Before rangeStart → first keyframe value (fill: both)</span>
+<span class="c">// After rangeEnd   → last keyframe value</span>
+<span class="c">// In between       → linear interpolation</span></pre>
+  </div>
+
+  <!-- DEMO 3: Parallax -->
+  <div class="section" id="section2">
+    <h3>3. Parallax — two different speeds</h3>
+    <p>Two elements move in opposite directions at different amplitudes. This creates a depth effect, without any JS per frame.</p>
+
+    <div class="parallax-container">
+      <div class="parallax-layer parallax-back" id="parallaxBack">BACK</div>
+      <div class="parallax-layer parallax-front" id="parallaxFront">FRONT</div>
+    </div>
+
+    <pre class="code"><span class="c">// Parallax: each layer moves at a different speed/direction</span>
+
+<span class="c">// Back layer: moves from +60px to -60px (slow, upward)</span>
+backLayer.animate(
+  { transform: ['translateY(60px)', 'translateY(-60px)'] },
+  { timeline, fill: 'both' },
+);
+
+<span class="c">// Front layer: moves from -40px to +40px (opposite direction)</span>
+frontLayer.animate(
+  { transform: ['translateY(-40px)', 'translateY(40px)'] },
+  { timeline, fill: 'both' },
+);
+
+<span class="c">// The amplitude controls the perceived "speed":</span>
+<span class="c">//   ±60px = moves a lot = seems far (background)</span>
+<span class="c">//   ±40px = moves less  = seems close</span>
+<span class="c">// Opposite direction enhances the depth effect.</span></pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- DEMO 4: Color transition -->
+  <div class="section" id="section3">
+    <h3>4. Color transition on scroll</h3>
+    <p>This section's background transitions through multiple colors. WAAPI interpolates colors automatically — no manual <code>rgb()</code> needed.</p>
+
+    <pre class="code"><span class="c">// Multi-color transition (WAAPI interpolates automatically)</span>
+section.animate(
+  {
+    <span class="h">backgroundColor: ['#111', '#1e1b4b', '#4c1d95', '#1e1b4b', '#111'],</span>
+  },
+  { timeline, fill: 'both' },
+);
+
+<span class="c">// 5 values → 4 equal segments (0%, 25%, 50%, 75%, 100%)</span>
+<span class="c">// The browser interpolates colors between each step.</span>
+<span class="c">// No need for hexToRgb() or manual lerp!</span></pre>
+  </div>
+
+  <div style="height: 30vh;"></div>
+
+  <!-- DEMO 5: Scale -->
+  <div class="section" id="section4">
+    <h3>5. Scale — automatically bidirectional</h3>
+    <p>This circle grows when scrolling down and shrinks when scrolling up. No direction management in JS — it's automatic.</p>
+
+    <div style="display:flex;justify-content:center;margin:16px 0;">
+      <div id="circle1" style="width:20px;height:20px;background:#ec4899;border-radius:50%;"></div>
+    </div>
+
+    <pre class="code"><span class="c">// Scale 1x → 6x linked to scroll</span>
+const anim = circle.animate(
+  { transform: ['scale(1)', 'scale(6)'] },
+  { timeline, fill: 'both' },
+);
+
+<span class="c">// Constrain to section passage</span>
+anim.rangeStart = `${sectionTop - vh}px`;
+anim.rangeEnd   = `${sectionBottom}px`;
+
+<span class="c">// Scroll down → scale grows</span>
+<span class="c">// Scroll up   → scale shrinks</span>
+<span class="c">// It's BIDIRECTIONAL by default — nothing to manage.</span>
+<span class="c">// With rAF you'd need to handle:</span>
+<span class="c">//   const progress = (scrollY - start) / range;</span>
+<span class="c">//   el.style.transform = `scale(${1 + progress * 5})`;</span>
+<span class="c">// With ScrollTimeline: the browser does everything.</span></pre>
+  </div>
+
+  <div class="spacer" style="height:50vh;">end</div>
+</div>
+
+<script>
+const timeline = new ScrollTimeline({
+  source: document.documentElement,
+  axis: 'block',
+});
+const vh = window.innerHeight;
+
+// ── 1. Global progress bar ──
+document.getElementById('progressBar').animate(
+  { transform: ['scaleX(0)', 'scaleX(1)'] },
+  { timeline, fill: 'both' },
+);
+
+// ── Scroll % indicator ──
+const scrollInfo = document.getElementById('scrollInfo');
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    const pct = Math.round((window.scrollY / (document.body.scrollHeight - vh)) * 100);
+    scrollInfo.textContent = `Scroll: ${pct}%`;
+    ticking = false;
+  });
+}, { passive: true });
+
+// ── 2. Sub-range rotation ──
+const s1 = document.getElementById('section1');
+const s1Top = s1.getBoundingClientRect().top + window.scrollY;
+const s1Bottom = s1Top + s1.offsetHeight;
+
+const rotAnim = document.getElementById('square1').animate(
+  { transform: ['rotate(0deg)', 'rotate(720deg)'] },
+  { timeline, fill: 'both' },
+);
+rotAnim.rangeStart = `${s1Top - vh}px`;
+rotAnim.rangeEnd = `${s1Bottom}px`;
+
+// ── 3. Parallax ──
+const pContainer = document.querySelector('.parallax-container');
+const pTop = pContainer.getBoundingClientRect().top + window.scrollY;
+const pBottom = pTop + pContainer.offsetHeight;
+
+const backAnim = document.getElementById('parallaxBack').animate(
+  { transform: ['translateY(60px)', 'translateY(-60px)'] },
+  { timeline, fill: 'both' },
+);
+backAnim.rangeStart = `${pTop - vh}px`;
+backAnim.rangeEnd = `${pBottom}px`;
+
+const frontAnim = document.getElementById('parallaxFront').animate(
+  { transform: ['translateY(-40px)', 'translateY(40px)'] },
+  { timeline, fill: 'both' },
+);
+frontAnim.rangeStart = `${pTop - vh}px`;
+frontAnim.rangeEnd = `${pBottom}px`;
+
+// ── 4. Color ──
+const s3 = document.getElementById('section3');
+const s3Top = s3.getBoundingClientRect().top + window.scrollY;
+const s3Bottom = s3Top + s3.offsetHeight;
+
+const colorAnim = s3.animate(
+  { backgroundColor: ['#111', '#1e1b4b', '#4c1d95', '#1e1b4b', '#111'] },
+  { timeline, fill: 'both' },
+);
+colorAnim.rangeStart = `${s3Top - vh}px`;
+colorAnim.rangeEnd = `${s3Bottom}px`;
+
+// ── 5. Scale ──
+const s4 = document.getElementById('section4');
+const s4Top = s4.getBoundingClientRect().top + window.scrollY;
+const s4Bottom = s4Top + s4.offsetHeight;
+
+const scaleAnim = document.getElementById('circle1').animate(
+  { transform: ['scale(1)', 'scale(6)'] },
+  { timeline, fill: 'both' },
+);
+scaleAnim.rangeStart = `${s4Top - vh}px`;
+scaleAnim.rangeEnd = `${s4Bottom}px`;
+</script>
+</body>
+</html>

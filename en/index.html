@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAAPI & Scroll Animations — Memo</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body {
+  background: #0a0a0a; color: #e5e5e5;
+  font-family: system-ui, sans-serif;
+  display: flex; justify-content: center;
+  padding: 60px 20px;
+  min-height: 100vh;
+}
+
+.container { max-width: 680px; width: 100%; }
+
+h1 {
+  font-size: 32px; font-weight: 800;
+  background: linear-gradient(135deg, #8b5cf6, #ec4899, #f59e0b);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+.subtitle { color: #888; font-size: 15px; margin-bottom: 48px; line-height: 1.6; }
+
+/* Cards */
+.card {
+  display: block; text-decoration: none; color: inherit;
+  padding: 24px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+  margin-bottom: 16px;
+  transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+.card:hover {
+  border-color: #555;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+}
+.card-header { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.card-number {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 16px; flex-shrink: 0;
+}
+.card h2 { font-size: 18px; font-weight: 700; }
+.card p { color: #888; font-size: 13px; line-height: 1.6; margin-left: 50px; }
+
+/* Tags */
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 0 50px; }
+.tag {
+  display: inline-block; padding: 3px 10px; border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+}
+.tag-blue { background: #1e3a5f; color: #60a5fa; }
+.tag-green { background: #166534; color: #4ade80; }
+.tag-amber { background: #78350f; color: #fbbf24; }
+.tag-purple { background: #4c1d95; color: #c4b5fd; }
+.tag-red { background: #7f1d1d; color: #fca5a5; }
+
+/* Difficulty */
+.difficulty { margin: 12px 0 0 50px; font-size: 12px; color: #666; }
+.difficulty span { color: #fbbf24; }
+
+/* Footer */
+.footer {
+  margin-top: 48px; padding-top: 24px; border-top: 1px solid #222;
+  color: #555; font-size: 12px; line-height: 1.8;
+}
+.footer a { color: #8b5cf6; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+
+/* Learning path */
+.learning-path {
+  margin: 0 0 40px; padding: 20px 24px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+  font-size: 13px; line-height: 1.7; color: #aaa;
+}
+.learning-path h3 { color: #c4b5fd; font-size: 14px; margin-bottom: 8px; font-weight: 700; }
+.learning-path .step {
+  display: flex; align-items: center; gap: 8px;
+  margin: 4px 0;
+}
+.learning-path .arrow { color: #555; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="../index.html" class="lang">FR</a>
+</nav>
+
+<div class="container">
+  <h1>Web Animations API</h1>
+  <p class="subtitle">
+    Interactive memo — WAAPI, ScrollTimeline, ViewTimeline, IntersectionObserver & rAF.<br>
+    Each page is self-contained with live demos and commented code.
+  </p>
+
+  <div class="learning-path">
+    <h3>Recommended path</h3>
+    <div class="step"><span class="tag tag-blue" style="font-size:10px;padding:2px 6px;">1</span> DocumentTimeline — understanding WAAPI</div>
+    <div class="step"><span class="arrow">&darr;</span></div>
+    <div class="step"><span class="tag tag-green" style="font-size:10px;padding:2px 6px;">2</span> ScrollTimeline — scroll replaces time</div>
+    <div class="step"><span class="arrow">&darr;</span></div>
+    <div class="step"><span class="tag tag-amber" style="font-size:10px;padding:2px 6px;">3</span> ViewTimeline — visibility drives the animation</div>
+    <div class="step"><span class="arrow">&darr;</span></div>
+    <div class="step"><span class="tag tag-purple" style="font-size:10px;padding:2px 6px;">4</span> Decision guide — when to use what</div>
+    <div class="step"><span class="arrow">&darr;</span></div>
+    <div class="step"><span class="tag tag-red" style="font-size:10px;padding:2px 6px;">5</span> Layout, Paint, Composite — the cost of animations</div>
+    <div class="step"><span class="arrow">&darr;</span></div>
+    <div class="step"><span class="tag tag-purple" style="font-size:10px;padding:2px 6px;">6</span> prefers-reduced-motion — animation accessibility</div>
+  </div>
+
+  <!-- Card 1 -->
+  <a class="card" href="1-document-timeline.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#1e3a5f;color:#60a5fa;">1</div>
+      <h2>DocumentTimeline</h2>
+    </div>
+    <p>
+      Time drives the animation. WAAPI basics: <code>element.animate()</code>,
+      the Animation object, play/pause/reverse, fill modes, commitStyles, and chaining with async/await.
+    </p>
+    <div class="tags">
+      <span class="tag tag-blue">WAAPI</span>
+      <span class="tag tag-blue">play/pause</span>
+      <span class="tag tag-blue">fill modes</span>
+      <span class="tag tag-blue">commitStyles</span>
+      <span class="tag tag-blue">async/await</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733;</span> <span style="color:#333;">&#9733; &#9733;</span></div>
+  </a>
+
+  <!-- Card 2 -->
+  <a class="card" href="2-scroll-timeline.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#166534;color:#4ade80;">2</div>
+      <h2>ScrollTimeline</h2>
+    </div>
+    <p>
+      Scroll replaces time. Progress bar, sub-range rotation, parallax, color transitions,
+      scale — all driven by scroll position, zero JS per frame.
+    </p>
+    <div class="tags">
+      <span class="tag tag-green">ScrollTimeline</span>
+      <span class="tag tag-green">rangeStart/End</span>
+      <span class="tag tag-green">parallax</span>
+      <span class="tag tag-green">compositor thread</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733; &#9733;</span> <span style="color:#333;">&#9733;</span></div>
+  </a>
+
+  <!-- Card 3 -->
+  <a class="card" href="3-view-timeline.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#78350f;color:#fbbf24;">3</div>
+      <h2>ViewTimeline</h2>
+    </div>
+    <p>
+      Element visibility drives the animation. The 4 ranges (entry, cover, contain, exit),
+      inset to adjust the detection zone, and staggered gallery.
+    </p>
+    <div class="tags">
+      <span class="tag tag-amber">ViewTimeline</span>
+      <span class="tag tag-amber">named ranges</span>
+      <span class="tag tag-amber">inset</span>
+      <span class="tag tag-amber">resize-safe</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733; &#9733;</span> <span style="color:#333;">&#9733;</span></div>
+  </a>
+
+  <!-- Card 4 -->
+  <a class="card" href="4-when-to-use-what.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#4c1d95;color:#c4b5fd;">4</div>
+      <h2>When to use what?</h2>
+    </div>
+    <p>
+      The decision guide. ScrollTimeline vs ViewTimeline vs IntersectionObserver vs rAF.
+      Comparison table, decision tree, strengths/limitations, live demo of all 4 techniques
+      on the same element, and rAF counter.
+    </p>
+    <div class="tags">
+      <span class="tag tag-blue">ScrollTimeline</span>
+      <span class="tag tag-green">ViewTimeline</span>
+      <span class="tag tag-amber">IntersectionObserver</span>
+      <span class="tag tag-red">rAF</span>
+      <span class="tag tag-purple">comparison</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733; &#9733; &#9733;</span></div>
+  </a>
+
+  <!-- Card 5 -->
+  <a class="card" href="5-layout-paint-composite.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#7f1d1d;color:#fca5a5;">5</div>
+      <h2>Layout, Paint, Composite</h2>
+    </div>
+    <p>
+      The browser's rendering pipeline. Why <code>transform</code> is ~100x cheaper
+      than <code>width</code>. GPU layers, layout thrashing, will-change, FLIP pattern,
+      and stress test with 500 elements.
+    </p>
+    <div class="tags">
+      <span class="tag tag-red">Layout</span>
+      <span class="tag tag-amber">Paint</span>
+      <span class="tag tag-green">Composite</span>
+      <span class="tag tag-purple">FLIP</span>
+      <span class="tag tag-red">thrashing</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733; &#9733;</span> <span style="color:#333;">&#9733;</span></div>
+  </a>
+
+  <!-- Card 6 -->
+  <a class="card" href="6-prefers-reduced-motion.html">
+    <div class="card-header">
+      <div class="card-number" style="background:#4c1d95;color:#c4b5fd;">6</div>
+      <h2>prefers-reduced-motion</h2>
+    </div>
+    <p>
+      Animation accessibility. Why some users don't want motion,
+      how to detect their preference (CSS + JS), what to keep and what to remove,
+      integration with WAAPI and ScrollTimeline.
+    </p>
+    <div class="tags">
+      <span class="tag tag-purple">prefers-reduced-motion</span>
+      <span class="tag tag-purple">matchMedia</span>
+      <span class="tag tag-purple">accessibility</span>
+      <span class="tag tag-purple">WCAG</span>
+    </div>
+    <div class="difficulty">Difficulty: <span>&#9733;</span> <span style="color:#333;">&#9733; &#9733;</span></div>
+  </a>
+
+  <div class="footer">
+    <p>
+      Key concepts: <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API">Web Animations API (MDN)</a>
+      · <a href="https://developer.mozilla.org/en-US/docs/Web/API/ScrollTimeline">ScrollTimeline</a>
+      · <a href="https://developer.mozilla.org/en-US/docs/Web/API/ViewTimeline">ViewTimeline</a>
+      · <a href="https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver">IntersectionObserver</a>
+    </p>
+    <p style="margin-top:8px;">
+      Can I Use: <a href="https://caniuse.com/web-animation">Web Animations API</a>
+      · <a href="https://caniuse.com/mdn-api_scrolltimeline">ScrollTimeline</a>
+      · <a href="https://caniuse.com/mdn-api_viewtimeline">ViewTimeline</a>
+      · <a href="https://caniuse.com/intersectionobserver">IntersectionObserver</a>
+      · <a href="https://caniuse.com/requestanimationframe">requestAnimationFrame</a>
+      · <a href="https://caniuse.com/prefers-reduced-motion">prefers-reduced-motion</a>
+    </p>
+    <p style="margin-top:8px;">
+      Browser support: Chrome 115+, Firefox 110+, Safari 18.4+ (ScrollTimeline/ViewTimeline)
+    </p>
+  </div>
+</div>
+
+</body>
+</html>

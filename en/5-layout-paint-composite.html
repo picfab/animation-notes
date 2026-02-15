@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 5 — Layout, Paint, Composite: understanding the cost of animations</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; }
+
+.content { max-width: 780px; margin: 0 auto; padding: 0 20px 60px; }
+
+.banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  padding: 12px 24px; background: #dc2626; color: #fff;
+  font-weight: 700; font-size: 14px; text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+/* ── Sections ── */
+.section {
+  margin: 40px 0; padding: 28px; border-radius: 16px;
+  border: 1px solid #333; background: #111;
+}
+.section h2 { font-size: 20px; margin-bottom: 12px; }
+.section h3 { font-size: 16px; margin: 20px 0 8px; }
+.section p { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 12px; }
+.section ul { padding-left: 20px; margin-bottom: 12px; }
+.section li { line-height: 1.7; color: #bbb; font-size: 14px; margin-bottom: 4px; }
+.section strong { color: #e5e5e5; }
+
+/* ── Intro ── */
+.intro {
+  max-width: 780px; margin: 80px auto 20px; padding: 24px;
+  line-height: 1.7; font-size: 15px;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 12px;
+}
+.intro h2 { color: #fca5a5; margin-bottom: 12px; font-size: 20px; }
+.intro p { margin-bottom: 12px; }
+.intro code { background: #2a2a4a; padding: 2px 6px; border-radius: 4px; color: #fca5a5; font-size: 13px; }
+.intro .key { color: #fbbf24; font-weight: 600; }
+
+/* ── Code blocks ── */
+pre.code {
+  background: #0a0a0a; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 12px; overflow-x: auto;
+  line-height: 1.6; margin: 12px 0 0; color: #fca5a5;
+}
+pre.code .c { color: #555; }
+pre.code .h { color: #fbbf24; }
+pre.code .good { color: #4ade80; }
+pre.code .bad { color: #f87171; }
+pre.code .mid { color: #fbbf24; }
+
+/* ── Pipeline diagram ── */
+.pipeline {
+  display: flex; gap: 0; margin: 20px 0; overflow-x: auto;
+}
+.pipe-step {
+  flex: 1; min-width: 120px; padding: 14px 12px; text-align: center;
+  font-size: 12px; font-weight: 700; position: relative;
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+}
+.pipe-step::after {
+  content: ''; position: absolute; right: -8px; top: 50%;
+  transform: translateY(-50%);
+  border: 6px solid transparent; border-left-color: #555;
+  z-index: 1;
+}
+.pipe-step:last-child::after { display: none; }
+.pipe-step .label { font-size: 14px; }
+.pipe-step .detail { font-size: 10px; font-weight: 400; color: inherit; opacity: 0.7; }
+.pipe-parse { background: #1e293b; color: #94a3b8; border-radius: 10px 0 0 10px; }
+.pipe-style { background: #312e81; color: #a5b4fc; }
+.pipe-layout { background: #7f1d1d; color: #fca5a5; }
+.pipe-paint { background: #78350f; color: #fde68a; }
+.pipe-composite { background: #166534; color: #86efac; border-radius: 0 10px 10px 0; }
+
+/* ── Cost diagram ── */
+.cost-table {
+  width: 100%; border-collapse: collapse; margin: 16px 0;
+  font-size: 13px; line-height: 1.5;
+}
+.cost-table th {
+  text-align: left; padding: 10px 12px; border-bottom: 2px solid #444;
+  color: #e5e5e5; font-weight: 700; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.cost-table td {
+  padding: 10px 12px; border-bottom: 1px solid #222; color: #bbb;
+  vertical-align: top;
+}
+.cost-table tr:hover td { background: #1a1a2e; }
+
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 600;
+}
+.tag-green { background: #166534; color: #4ade80; }
+.tag-amber { background: #78350f; color: #fbbf24; }
+.tag-red { background: #7f1d1d; color: #fca5a5; }
+
+/* ── Demo tracks ── */
+.demo-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;
+  margin: 16px 0;
+}
+.demo-card {
+  padding: 16px; border-radius: 12px; border: 1px solid #333;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.demo-card .card-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+.demo-card .card-sub { font-size: 10px; color: #888; text-align: center; }
+
+.box {
+  width: 60px; height: 60px; border-radius: 12px;
+}
+
+/* ── FPS meter ── */
+.fps-meter {
+  position: fixed; top: 52px; right: 20px; z-index: 10;
+  background: #1a1a2e; border: 1px solid #333; border-radius: 8px;
+  padding: 8px 14px; font-size: 12px; font-variant-numeric: tabular-nums;
+  color: #888;
+}
+.fps-meter .fps-value { font-weight: 700; font-size: 16px; }
+
+/* ── Layer viz ── */
+.layer-stack {
+  position: relative; height: 200px; margin: 20px 0;
+  perspective: 600px;
+}
+.layer {
+  position: absolute; border-radius: 8px; display: flex;
+  align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700;
+  transition: transform 0.5s ease;
+}
+
+/* ── Stress test ── */
+.stress-container {
+  position: relative; width: 100%; height: 200px;
+  background: #0a0a0a; border-radius: 12px; border: 1px solid #333;
+  overflow: hidden; margin: 12px 0;
+}
+.stress-box {
+  position: absolute; width: 24px; height: 24px; border-radius: 4px;
+}
+
+/* ── DevTools tip ── */
+.devtools-tip {
+  margin: 16px 0; padding: 16px 20px;
+  background: #1a1a2e; border-radius: 10px;
+  border-left: 3px solid #fbbf24;
+  font-size: 13px; line-height: 1.7; color: #aaa;
+}
+.devtools-tip strong { color: #fbbf24; }
+
+/* ── will-change warning ── */
+.warning {
+  margin: 16px 0; padding: 16px 20px;
+  background: #2a0a0a; border-radius: 10px;
+  border-left: 3px solid #f87171;
+  font-size: 13px; line-height: 1.7; color: #fca5a5;
+}
+.warning strong { color: #f87171; }
+
+.spacer { height: 40px; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../5-layout-paint-composite.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 5 — <code>Layout → Paint → Composite</code>: the hidden cost of your animations
+</div>
+<div class="fps-meter">
+  FPS: <span class="fps-value" id="fpsDisplay">--</span>
+</div>
+
+<div class="content">
+  <div class="intro">
+    <h2>Why are some animations smooth and others janky?</h2>
+    <p>
+      When you change a CSS property, the browser must <span class="key">recalculate</span> the display.
+      Depending on the property, it redoes <span class="key">more or less work</span>.
+      This is called the <span class="key">rendering pipeline</span>.
+    </p>
+    <p>
+      Animating <code>transform</code> is <span class="key">~100x cheaper</span> than animating <code>width</code>.
+      This page explains why, and how to take advantage of it.
+    </p>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 0. DEVTOOLS GUIDE                                                    -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section" style="border-color:#fbbf24;">
+    <h2 style="color:#fbbf24;">0. Setting up Chrome DevTools for this page</h2>
+    <p>Before starting the demos, set up DevTools to clearly see the performance differences.</p>
+
+    <h3 style="color:#fbbf24;">A. Open the Performance tab</h3>
+    <div style="display:flex;flex-direction:column;gap:12px;margin:12px 0;">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">1</span>
+        <div>
+          <strong style="color:#e5e5e5;">F12</strong> (or <strong>Cmd+Option+I</strong> on Mac) to open DevTools
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">2</span>
+        <div>
+          Click on the <strong style="color:#e5e5e5;">Performance</strong> tab (if not visible, click <code>&gt;&gt;</code> to find it)
+        </div>
+      </div>
+    </div>
+
+    <h3 style="color:#fbbf24;">B. Slow down the CPU (optional but recommended)</h3>
+    <p>To better see the differences, you can simulate a less powerful device:</p>
+    <div style="display:flex;flex-direction:column;gap:12px;margin:12px 0;">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">1</span>
+        <div>
+          In the Performance tab, click the <strong style="color:#e5e5e5;">gear icon</strong> (top right of the panel)
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">2</span>
+        <div>
+          In the <strong style="color:#e5e5e5;">CPU throttling</strong> menu, choose:
+          <div style="margin:8px 0;padding:10px 16px;background:#1a1a2e;border:1px solid #444;border-radius:8px;display:inline-flex;align-items:center;gap:8px;">
+            <span style="color:#888;">CPU:</span>
+            <span style="background:#333;padding:4px 12px;border-radius:4px;color:#fbbf24;font-weight:600;">4x slowdown</span>
+            <span style="color:#555;font-size:12px;">(simulates a mid-range mobile)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="warning" style="margin:8px 0;">
+      <strong>Note:</strong> with <code>4x slowdown</code>, even Composite animations slow down a bit. That's normal — the goal is to make the differences <strong>more visible</strong>. Without throttling, the demos on this page already show the difference with large demos (100+ elements).
+    </div>
+
+    <h3 style="color:#fbbf24;">C. Record a Performance trace</h3>
+    <div style="display:flex;flex-direction:column;gap:12px;margin:12px 0;">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">1</span>
+        <div>Start an animation on this page (e.g.: click "Layout" in section 3)</div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">2</span>
+        <div>
+          Click the <strong style="color:#e5e5e5;">Record</strong> button (black circle) or <strong>Ctrl+E</strong>
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">3</span>
+        <div>Wait <strong style="color:#e5e5e5;">3 seconds</strong></div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">4</span>
+        <div>Click <strong style="color:#e5e5e5;">Stop</strong> — the trace appears</div>
+      </div>
+    </div>
+
+    <h3 style="color:#fbbf24;">D. Reading the trace — what to look for?</h3>
+    <p>The trace shows each frame. Here are the colors to watch for:</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin:12px 0;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-block;width:40px;height:18px;border-radius:4px;background:#a855f7;"></span>
+        <span><strong style="color:#c4b5fd;">Purple = Layout</strong> — recalculates positions/sizes. <strong>The most expensive.</strong></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-block;width:40px;height:18px;border-radius:4px;background:#22c55e;"></span>
+        <span><strong style="color:#86efac;">Green = Paint</strong> — redraws pixels (shadows, colors).</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-block;width:40px;height:18px;border-radius:4px;background:#eab308;"></span>
+        <span><strong style="color:#fbbf24;">Yellow = JS</strong> — JavaScript execution (rAF, event handlers).</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="display:inline-block;width:40px;height:18px;border-radius:4px;background:#78716c;"></span>
+        <span><strong style="color:#a8a29e;">Gray = Idle</strong> — the browser is doing nothing. <strong>That's what we want!</strong></span>
+      </div>
+    </div>
+    <div style="margin:12px 0;padding:14px;background:#0a0a0a;border:1px solid #333;border-radius:8px;font-size:12px;line-height:1.8;font-family:monospace;">
+      <div style="color:#888;margin-bottom:6px;">Example frame with <code style="color:#fca5a5;">left</code> (Layout):</div>
+      <div style="display:flex;gap:2px;height:24px;align-items:stretch;">
+        <div style="flex:3;background:#eab308;border-radius:3px 0 0 3px;display:flex;align-items:center;justify-content:center;color:#000;font-size:10px;font-weight:700;">rAF</div>
+        <div style="flex:1;background:#818cf8;display:flex;align-items:center;justify-content:center;color:#000;font-size:10px;font-weight:700;">Style</div>
+        <div style="flex:4;background:#a855f7;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">Layout</div>
+        <div style="flex:2;background:#22c55e;display:flex;align-items:center;justify-content:center;color:#000;font-size:10px;font-weight:700;">Paint</div>
+        <div style="flex:1;background:#78716c;border-radius:0 3px 3px 0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">Comp</div>
+      </div>
+      <div style="color:#f87171;font-size:11px;margin-top:4px;">long frame (12ms+) = risk of jank</div>
+      <div style="color:#888;margin:10px 0 6px;">Example frame with <code style="color:#86efac;">transform</code> (Composite):</div>
+      <div style="display:flex;gap:2px;height:24px;align-items:stretch;">
+        <div style="flex:1;background:#78716c;border-radius:3px 0 0 3px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;">Comp</div>
+        <div style="flex:12;background:#1a1a2e;border-radius:0 3px 3px 0;display:flex;align-items:center;justify-content:center;color:#555;font-size:10px;">idle — the CPU is free</div>
+      </div>
+      <div style="color:#4ade80;font-size:11px;margin-top:4px;">fast frame (&lt;1ms) = smooth</div>
+    </div>
+
+    <h3 style="color:#fbbf24;">E. See warnings in real time</h3>
+    <p>Chrome can highlight areas that are repainted or cause Layout Shifts:</p>
+    <div style="display:flex;flex-direction:column;gap:12px;margin:12px 0;">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">1</span>
+        <div>
+          In DevTools, open the menu <strong style="color:#e5e5e5;">three dots ...</strong> → <strong style="color:#e5e5e5;">More tools</strong> → <strong style="color:#e5e5e5;">Rendering</strong>
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">2</span>
+        <div>
+          Check these options:
+          <div style="margin:8px 0;display:flex;flex-direction:column;gap:6px;">
+            <label style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#1a1a2e;border:1px solid #333;border-radius:6px;cursor:default;">
+              <span style="display:inline-block;width:14px;height:14px;border:2px solid #4ade80;border-radius:3px;background:#166534;"></span>
+              <strong style="color:#4ade80;">Paint flashing</strong>
+              <span style="color:#888;font-size:12px;">— highlights repainted areas in green</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#1a1a2e;border:1px solid #333;border-radius:6px;cursor:default;">
+              <span style="display:inline-block;width:14px;height:14px;border:2px solid #60a5fa;border-radius:3px;background:#1e3a5f;"></span>
+              <strong style="color:#60a5fa;">Layout Shift Regions</strong>
+              <span style="color:#888;font-size:12px;">— highlights areas that move in the layout in blue</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">3</span>
+        <div>
+          Start an animation — you'll see <strong style="color:#4ade80;">green flashes</strong> on repaints and <strong style="color:#60a5fa;">blue zones</strong> on Layout Shifts. <code>transform</code>/<code>opacity</code> animations do <strong>not</strong> flash (that's the point!).
+        </div>
+      </div>
+    </div>
+
+    <h3 style="color:#fbbf24;">F. See GPU Layers</h3>
+    <div style="display:flex;flex-direction:column;gap:12px;margin:12px 0;">
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">1</span>
+        <div>
+          In DevTools, open the <strong style="color:#e5e5e5;">Command Menu</strong> with <strong style="color:#e5e5e5;">Cmd+Shift+P</strong> (Mac) or <strong style="color:#e5e5e5;">Ctrl+Shift+P</strong> (Windows/Linux)
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">2</span>
+        <div>
+          Type <strong style="color:#e5e5e5;">Layers</strong> then select <strong style="color:#e5e5e5;">Show Layers</strong>
+          <div style="margin:8px 0;padding:8px 14px;background:#1a1a2e;border:1px solid #444;border-radius:8px;font-family:monospace;font-size:13px;">
+            <span style="color:#888;">&gt; </span><span style="color:#fbbf24;">Show Layers</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px;">
+        <span style="background:#fbbf24;color:#000;font-weight:800;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;">3</span>
+        <div>
+          You'll see each GPU layer in 3D. Rotate the view to see the stacking. Start a <code>transform</code> animation — you'll see new layers appear.
+        </div>
+      </div>
+    </div>
+    <div class="devtools-tip" style="margin:8px 0;">
+      <strong>Tip:</strong> the Command Menu (<strong>Cmd+Shift+P</strong>) is the fastest way to access any DevTools panel. Also type <strong style="color:#fbbf24;">Rendering</strong> to directly access the Paint flashing panel.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 1. THE RENDERING PIPELINE                                           -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fca5a5;">1. The browser's rendering pipeline</h2>
+    <p>Each frame (ideally 60 per second = 16.6ms), the browser executes this pipeline:</p>
+
+    <div class="pipeline">
+      <div class="pipe-step pipe-parse">
+        <span class="label">JS</span>
+        <span class="detail">execute code</span>
+      </div>
+      <div class="pipe-step pipe-style">
+        <span class="label">Style</span>
+        <span class="detail">recalculate styles</span>
+      </div>
+      <div class="pipe-step pipe-layout">
+        <span class="label">Layout</span>
+        <span class="detail">positions & sizes</span>
+      </div>
+      <div class="pipe-step pipe-paint">
+        <span class="label">Paint</span>
+        <span class="detail">pixels into layers</span>
+      </div>
+      <div class="pipe-step pipe-composite">
+        <span class="label">Composite</span>
+        <span class="detail">assemble layers</span>
+      </div>
+    </div>
+
+    <pre class="code"><span class="c">// The browser SKIPS unnecessary steps!</span>
+<span class="c">// Depending on the modified property, the path is different:</span>
+
+<span class="bad">// ❌ Modifying "width" → redo EVERYTHING</span>
+<span class="bad">// JS → Style → Layout → Paint → Composite</span>
+el.style.width = '200px';
+<span class="c">//   Layout recalculates the positions of ALL affected elements</span>
+<span class="c">//   Paint redraws the pixels</span>
+<span class="c">//   Composite assembles</span>
+
+<span class="mid">// ⚠️ Modifying "background-color" → no Layout</span>
+<span class="mid">// JS → Style → Paint → Composite</span>
+el.style.backgroundColor = 'red';
+<span class="c">//   No position recalculation (size didn't change)</span>
+<span class="c">//   But the pixels of this element must be redrawn</span>
+
+<span class="good">// ✅ Modifying "transform" or "opacity" → just Composite</span>
+<span class="good">// JS → Style → Composite</span>
+el.style.transform = 'translateX(100px)';
+<span class="c">//   No Layout (the size in the flow didn't change)</span>
+<span class="c">//   No Paint (the element is on its own GPU layer)</span>
+<span class="c">//   The GPU moves/transforms the existing layer</span></pre>
+
+    <h3>The budget: 16.6ms per frame</h3>
+    <pre class="code"><span class="c">// 60 FPS = 1 frame every 16.6ms</span>
+<span class="c">// If the work takes more than 16.6ms → frame dropped → jank</span>
+
+<span class="c">// Typical budget per frame:</span>
+<span class="c">// ┌───────────────────────────────────────────────┐</span>
+<span class="c">// │  JS (3ms)  Style (1ms)  Layout  Paint  Comp.  │ = 16.6ms max</span>
+<span class="c">// └───────────────────────────────────────────────┘</span>
+<span class="c">//</span>
+<span class="c">// If Layout takes 12ms → only 4.6ms left for everything else</span>
+<span class="c">// If Layout + Paint takes 20ms → frame dropped!</span>
+<span class="c">//</span>
+<span class="c">// Composite alone takes ~0.1ms → 16.5ms of headroom left</span></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 2. THE 3 CATEGORIES OF PROPERTIES                                   -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">2. The 3 categories of CSS properties</h2>
+
+    <div style="overflow-x:auto;">
+    <table class="cost-table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Pipeline</th>
+          <th>Properties</th>
+          <th>Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag tag-red">Layout</span></td>
+          <td>Style → Layout → Paint → Composite</td>
+          <td>
+            <code>width</code>, <code>height</code>, <code>padding</code>, <code>margin</code>,
+            <code>top/left/right/bottom</code>, <code>display</code>,
+            <code>font-size</code>, <code>border-width</code>, <code>flex</code>, <code>grid</code>
+          </td>
+          <td style="color:#f87171;font-weight:700;">Maximum</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-amber">Paint</span></td>
+          <td>Style → Paint → Composite</td>
+          <td>
+            <code>background</code>, <code>color</code>, <code>box-shadow</code>,
+            <code>border-color</code>, <code>border-radius</code>, <code>outline</code>,
+            <code>text-decoration</code>, <code>background-image</code>
+          </td>
+          <td style="color:#fbbf24;font-weight:700;">Medium</td>
+        </tr>
+        <tr>
+          <td><span class="tag tag-green">Composite</span></td>
+          <td>Composite only</td>
+          <td>
+            <code>transform</code>, <code>opacity</code>, <code>filter</code>,
+            <code>backdrop-filter</code>, <code>will-change</code>
+          </td>
+          <td style="color:#4ade80;font-weight:700;">Minimal</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <pre class="code"><span class="c">// Why are transform and opacity special?</span>
+<span class="c">//</span>
+<span class="c">// The browser creates a GPU LAYER for these elements.</span>
+<span class="c">// The layer is an already-painted bitmap texture.</span>
+<span class="c">// When you change transform/opacity, the GPU moves or</span>
+<span class="c">// makes transparent this texture — WITHOUT redrawing pixels.</span>
+<span class="c">//</span>
+<span class="c">// It's like moving a layer in Photoshop vs redrawing.</span>
+
+<span class="c">// ── Concrete examples ──</span>
+
+<span class="bad">// ❌ Animate position with left/top (Layout)</span>
+el.animate({ left: ['0px', '200px'] }, { duration: 1000 });
+<span class="c">// → Layout recalculates ALL surrounding elements</span>
+<span class="c">// → Paint redraws everything</span>
+<span class="c">// → Very expensive, jank on mobile</span>
+
+<span class="good">// ✅ Animate position with transform (Composite)</span>
+el.animate({ transform: ['translateX(0)', 'translateX(200px)'] }, { duration: 1000 });
+<span class="c">// → The GPU moves the layer</span>
+<span class="c">// → Nothing else is recalculated</span>
+<span class="c">// → Smooth even on mobile</span>
+
+<span class="bad">// ❌ Animate size with width/height (Layout)</span>
+el.animate({ width: ['100px', '300px'] }, { duration: 1000 });
+
+<span class="good">// ✅ Animate size with transform: scale (Composite)</span>
+el.animate({ transform: ['scale(1)', 'scale(3)'] }, { duration: 1000 });</pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 3. LIVE DEMO — COMPOSITE vs LAYOUT                                 -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#4ade80;">3. Live comparison — same visual result, different cost</h2>
+    <p>
+      100 colored boxes move to the right. Visually identical, but one technique uses <code>transform</code> (Composite) and the other <code>left</code> via rAF (Layout).
+      <strong>Open the Performance tab and record 3 seconds</strong> to see the difference.
+    </p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;">
+      <div>
+        <div class="demo-label" style="color:#4ade80;">Composite (transform) — 100 boxes</div>
+        <div id="gridComposite" style="display:flex;flex-wrap:wrap;gap:4px;padding:12px;background:#0a0a0a;border:1px solid #333;border-radius:8px;min-height:100px;"></div>
+      </div>
+      <div>
+        <div class="demo-label" style="color:#f87171;">Layout (left via rAF) — 100 boxes</div>
+        <div id="gridLayout" style="display:flex;flex-wrap:wrap;gap:4px;padding:12px;background:#0a0a0a;border:1px solid #333;border-radius:8px;min-height:100px;"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button id="btnGridComposite" onclick="toggleGridComposite()" style="padding:8px 16px;border:1px solid #166534;border-radius:6px;background:#0a1a0a;color:#4ade80;cursor:pointer;font-weight:600;">Composite</button>
+      <button id="btnGridLayout" onclick="toggleGridLayout()" style="padding:8px 16px;border:1px solid #7f1d1d;border-radius:6px;background:#1a0a0a;color:#fca5a5;cursor:pointer;font-weight:600;">Layout</button>
+      <button onclick="stopGridDemo()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">Stop all</button>
+    </div>
+
+    <pre class="code"><span class="good">// ✅ 100x transform: translateX — Composite (GPU)</span>
+boxes.forEach((box) => {
+  box.animate(
+    { transform: ['translateX(0)', 'translateX(40px)'] },
+    { duration: 600, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' },
+  );
+});
+<span class="c">// → 0 Layout, 0 Paint — the GPU moves the layers</span>
+
+<span class="bad">// ❌ 100x left via rAF — Layout every frame</span>
+<span class="c">// Same period (1200ms full cycle), same amplitude (40px)</span>
+<span class="c">// The boxes have position: relative</span>
+function frame() {
+  const t = (Math.sin(performance.now() * Math.PI * 2 / 1200) + 1) / 2;
+  boxes.forEach((box) => {
+    box.style.left = (t * 40) + 'px';  <span class="c">// Layout!</span>
+  });
+  requestAnimationFrame(frame);
+}
+<span class="c">// → 100 elements changing position every frame</span>
+<span class="c">// → Layout recalculates positions every frame</span></pre>
+
+    <h3 style="margin-top:28px;">B. Paint — same visual effect (glow), different cost</h3>
+    <p>100 boxes pulse with a glow effect. Composite side: the shadow is <strong>static</strong>, only <code>opacity</code> is animated (the GPU handles everything). Paint side: the <code>box-shadow</code> is recalculated via rAF every frame — the browser must redo the <strong>Gaussian blur</strong> of 100 shadows 60 times per second.</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0;">
+      <div>
+        <div class="demo-label" style="color:#4ade80;">Composite (opacity on static shadow) — 100 boxes</div>
+        <div id="gridOpacity" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#0a0a0a;border:1px solid #333;border-radius:8px;min-height:100px;"></div>
+      </div>
+      <div>
+        <div class="demo-label" style="color:#fbbf24;">Paint (box-shadow via rAF) — 100 boxes</div>
+        <div id="gridShadow" style="display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#0a0a0a;border:1px solid #333;border-radius:8px;min-height:100px;"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button id="btnPaintComposite" onclick="togglePaintComposite()" style="padding:8px 16px;border:1px solid #166534;border-radius:6px;background:#0a1a0a;color:#4ade80;cursor:pointer;font-weight:600;">Composite</button>
+      <button id="btnPaintShadow" onclick="togglePaintShadow()" style="padding:8px 16px;border:1px solid #78350f;border-radius:6px;background:#1a0f0a;color:#fbbf24;cursor:pointer;font-weight:600;">Paint</button>
+      <button onclick="stopPaintDemo()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">Stop all</button>
+    </div>
+
+    <pre class="code"><span class="good">// ✅ opacity — Composite (GPU)</span>
+<span class="c">// The box-shadow is painted ONCE (static on the layer)</span>
+<span class="c">// Then the GPU just changes the layer's transparency</span>
+boxes.forEach((box) => {
+  box.style.boxShadow = '0 0 20px 8px rgba(34,197,94,0.7)';
+  box.animate({ opacity: [1, 0.1, 1] }, { duration: 1200, iterations: Infinity });
+});
+<span class="c">// → 0 Paint per frame! The blur is calculated only once.</span>
+
+<span class="bad">// ❌ box-shadow via rAF — Paint (CPU recalculates blur every frame)</span>
+function frame() {
+  const t = (Math.sin(performance.now() * Math.PI * 2 / 1200) + 1) / 2;
+  const blur = 2 + t * 20;
+  const spread = t * 8;
+  const alpha = 0.07 + t * 0.7;
+  boxes.forEach((box) => {
+    box.style.boxShadow = `0 0 ${blur}px ${spread}px rgba(34,197,94,${alpha})`;
+  });
+  requestAnimationFrame(frame);
+}
+<span class="c">// box-shadow with blur = Gaussian blur recalculated 60x/second</span>
+<span class="c">// This is one of the most expensive Paint properties!</span></pre>
+
+    <pre class="code"><span class="c">// ── Why rAF and not WAAPI for the "bad" demos?</span>
+<span class="c">//</span>
+<span class="c">// WAAPI can optimize even Layout/Paint properties!</span>
+<span class="c">// The browser can sometimes send them to the compositor.</span>
+<span class="c">// Result: the difference is NOT visible in DevTools.</span>
+<span class="c">//</span>
+<span class="c">// With rAF, we force the work on the main thread:</span>
+<span class="c">//   requestAnimationFrame(() => {</span>
+<span class="c">//     el.style.left = x + 'px';        // Layout forced</span>
+<span class="c">//     el.style.boxShadow = '...';        // Paint forced (Gaussian blur)</span>
+<span class="c">//   });</span>
+<span class="c">//</span>
+<span class="c">// This is exactly what happens in "real" code</span>
+<span class="c">// when you manually manipulate the DOM every frame.</span></pre>
+
+    <div class="devtools-tip">
+      <strong>DevTools:</strong> open Chrome → F12 → Performance tab → Record 3s → Stop.
+      You'll see <strong>purple bars (Layout)</strong> for left,
+      <strong>green bars (Paint)</strong> for box-shadow,
+      and <strong>almost nothing</strong> for transform and opacity.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 4. LAYOUT THRASHING                                                 -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#f87171;">4. Layout Thrashing — the performance killer</h2>
+
+    <p>
+      <strong>Layout thrashing</strong> (or forced synchronous layout) happens when you
+      <strong>read</strong> a layout property then <strong>write</strong> a layout property
+      in the same frame, in a loop. The browser is forced to recalculate layout
+      <strong>on every iteration</strong>.
+    </p>
+
+    <pre class="code"><span class="bad">// ❌ LAYOUT THRASHING — forces a layout on every iteration</span>
+elements.forEach((el) => {
+  const width = el.<span class="bad">offsetWidth</span>;        <span class="c">// READ → forces layout</span>
+  el.style.width = (width * 2) + 'px';  <span class="c">// WRITE → invalidates layout</span>
+  <span class="c">// → on the next offsetWidth, the browser MUST recalculate!</span>
+  <span class="c">// → with 100 elements = 100 forced layouts in 1 frame</span>
+});
+
+<span class="good">// ✅ SOLUTION — separate reads and writes</span>
+<span class="c">// 1. Read ALL first</span>
+const widths = elements.map(el => el.offsetWidth);
+
+<span class="c">// 2. Write ALL after</span>
+elements.forEach((el, i) => {
+  el.style.width = (widths[i] * 2) + 'px';
+});
+<span class="c">// → 1 single layout instead of 100!</span>
+
+<span class="good">// ✅ EVEN BETTER — use WAAPI</span>
+elements.forEach((el) => {
+  el.animate(
+    { transform: ['scale(1)', 'scale(2)'] },
+    { duration: 300, fill: 'forwards' },
+  );
+});
+<span class="c">// → 0 layout! The GPU handles everything.</span></pre>
+
+    <h3>Properties that FORCE a layout when read</h3>
+    <pre class="code"><span class="c">// These properties trigger a synchronous layout when you READ them:</span>
+
+<span class="bad">// Dimensions</span>
+el.offsetWidth       el.offsetHeight
+el.offsetTop         el.offsetLeft
+el.clientWidth       el.clientHeight
+el.scrollWidth       el.scrollHeight
+el.scrollTop         el.scrollLeft
+
+<span class="bad">// Methods</span>
+el.getBoundingClientRect()
+el.getComputedStyle()
+el.scrollIntoView()
+el.focus()
+
+<span class="bad">// On window</span>
+window.innerHeight   window.innerWidth
+window.scrollX       window.scrollY
+window.getComputedStyle(el)
+
+<span class="c">// Reading these properties AFTER modifying the DOM</span>
+<span class="c">// = forcing the browser to recalculate layout NOW</span>
+<span class="c">// instead of waiting for the next frame</span></pre>
+
+    <div class="devtools-tip">
+      <strong>DevTools:</strong> in the Performance tab, "forced reflow" appears in
+      <strong>purple with a red triangle</strong>. Click on it to see which line of code caused it.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 5. GPU LAYERS                                                       -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#c4b5fd;">5. GPU Layers</h2>
+
+    <p>
+      The browser splits the page into <strong>layers</strong>.
+      Each layer is a bitmap texture on the GPU. The <strong>compositor</strong>
+      assembles these layers to form the final image.
+    </p>
+
+    <div class="layer-stack" id="layerStack" style="height:220px;">
+      <div class="layer" id="layerBg" style="left:5%;top:0;width:90%;height:210px;background:rgba(30,27,75,0.8);color:#818cf8;border:2px solid #6366f1;align-items:flex-end;padding-bottom:10px;">
+        Layer 1: page (background, text)
+      </div>
+      <div class="layer" id="layerFixed" style="left:10%;top:20px;width:70%;height:50px;background:rgba(22,101,52,0.8);color:#86efac;border:2px solid #22c55e;z-index:1;">
+        Layer 2: fixed header
+      </div>
+      <div class="layer" id="layerAnim" style="left:20%;top:100px;width:50%;height:50px;background:rgba(124,58,237,0.8);color:#c4b5fd;border:2px solid #8b5cf6;z-index:2;">
+        Layer 3: animated element
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <button onclick="toggleLayerView()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">3D Layer View</button>
+    </div>
+
+    <pre class="code"><span class="c">// When does an element get its own GPU layer?</span>
+
+<span class="good">// 1. Automatically if animated with transform/opacity via WAAPI</span>
+el.animate({ transform: ['scale(1)', 'scale(2)'] }, { duration: 500 });
+<span class="c">// → the browser creates a layer for this element</span>
+
+<span class="good">// 2. With will-change (manual promotion)</span>
+.element { will-change: transform; }
+<span class="c">// → pre-creates the layer BEFORE the animation</span>
+<span class="c">// → avoids the creation cost at animation start</span>
+
+<span class="good">// 3. Certain CSS properties create layers:</span>
+position: fixed;         <span class="c">// separate layer</span>
+position: sticky;        <span class="c">// separate layer</span>
+overflow: scroll;        <span class="c">// scrollable content = layer</span>
+transform: translateZ(0); <span class="c">// promotion "hack" (legacy)</span>
+
+<span class="c">// 4. When an element overlaps an already-promoted element</span>
+<span class="c">// → the browser may create a layer to avoid</span>
+<span class="c">// incorrect paint ordering</span></pre>
+
+    <div class="warning">
+      <strong>Warning:</strong> each layer consumes <strong>GPU memory</strong>.
+      A 1000x1000px element at 2x retina = 8 MB of VRAM per layer.
+      Don't put <code>will-change: transform</code> on 200 elements!
+    </div>
+
+    <pre class="code"><span class="c">// ── will-change: the rules ──</span>
+
+<span class="bad">// ❌ On too many elements</span>
+* { will-change: transform; }
+<span class="c">// → dozens of GPU layers → memory explodes</span>
+
+<span class="bad">// ❌ Permanently on an element that isn't always animated</span>
+.card { will-change: transform; }
+<span class="c">// → GPU layer wasted 99% of the time</span>
+
+<span class="good">// ✅ Just before the animation, removed after</span>
+.card:hover { will-change: transform; }
+<span class="c">// → layer created on hover, freed when hover ends</span>
+
+<span class="good">// ✅ WAAPI manages automatically</span>
+el.animate({ transform: [...] }, { ... });
+<span class="c">// → the browser creates and destroys the layer on its own</span>
+<span class="c">// → no need for will-change!</span></pre>
+
+    <div class="devtools-tip">
+      <strong>DevTools:</strong> F12 → <strong>Layers</strong> tab (enable via ... → More tools → Layers).
+      You'll see each GPU layer in 3D. Rotate the view to see the stacking.
+      The more layers there are, the more GPU memory is consumed.
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 6. STRESS TEST                                                      -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#fbbf24;">6. Stress test — 500 elements</h2>
+    <p>
+      500 boxes animated simultaneously. Compare the FPS between <code>transform</code> (Composite)
+      and <code>left/top via rAF</code> (Layout). Watch the FPS counter in the top right.
+    </p>
+
+    <div class="stress-container" id="stressContainer" style="height:300px;"></div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button onclick="runStress('composite')" style="padding:8px 16px;border:1px solid #166534;border-radius:6px;background:#0a1a0a;color:#4ade80;cursor:pointer;font-weight:600;">500x transform (Composite)</button>
+      <button onclick="runStress('layout')" style="padding:8px 16px;border:1px solid #7f1d1d;border-radius:6px;background:#1a0a0a;color:#fca5a5;cursor:pointer;font-weight:600;">500x left/top via rAF (Layout)</button>
+      <button onclick="stopStress()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">Stop</button>
+    </div>
+
+    <pre class="code"><span class="good">// ✅ 500 elements with transform — the GPU handles it, ~60 FPS</span>
+boxes.forEach((box, i) => {
+  box.animate(
+    { transform: [`translate(0, 0)`, `translate(${x}px, ${y}px)`] },
+    { duration: 2000 + i * 10, iterations: Infinity, direction: 'alternate' },
+  );
+});
+
+<span class="bad">// ❌ 500 elements with left/top via rAF — the CPU suffers</span>
+function frame() {
+  boxes.forEach((box) => {
+    box.style.left = computeX(box) + 'px';   <span class="c">// Layout!</span>
+    box.style.top = computeY(box) + 'px';     <span class="c">// Layout!</span>
+  });
+  requestAnimationFrame(frame);
+}
+
+<span class="c">// With transform: the main thread is FREE</span>
+<span class="c">// → you can run heavy JS without affecting the animation</span>
+<span class="c">//</span>
+<span class="c">// With left/top via rAF: the main thread calculates every frame</span>
+<span class="c">// → any other JS slows down the animation</span></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 7. PATTERNS                                                         -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section">
+    <h2 style="color:#4ade80;">7. Patterns — how to stay in Composite</h2>
+
+    <h3>Replacing Layout properties with Composite</h3>
+    <pre class="code"><span class="c">// ── Position ──</span>
+<span class="bad">❌ left: 100px / top: 50px</span>           → <span class="good">✅ transform: translate(100px, 50px)</span>
+
+<span class="c">// ── Size ──</span>
+<span class="bad">❌ width: 200px / height: 200px</span>      → <span class="good">✅ transform: scale(2)</span>
+<span class="c">// ⚠️ scale doesn't change the flow — surrounding elements don't move</span>
+<span class="c">// If you need the flow to adapt → you need Layout (no choice)</span>
+
+<span class="c">// ── Visibility ──</span>
+<span class="bad">❌ display: none → display: block</span>    → <span class="good">✅ opacity: 0 → opacity: 1</span>
+<span class="c">// + pointer-events: none when invisible to block clicks</span>
+
+<span class="c">// ── Background color ──</span>
+<span class="mid">⚠️ background-color (Paint)</span>          → <span class="good">✅ use a pseudo-element with opacity</span>
+<span class="c">// .el::before { background: red; opacity: 0; transition: opacity 0.3s; }</span>
+<span class="c">// .el:hover::before { opacity: 1; }</span>
+
+<span class="c">// ── Box shadow ──</span>
+<span class="mid">⚠️ box-shadow (Paint, very expensive)</span> → <span class="good">✅ pseudo-element with opacity</span>
+<span class="c">// Create the shadow on ::after, animate its opacity</span>
+<span class="c">// The shadow is pre-painted, we only animate its visibility</span>
+
+<span class="c">// ── Clip / Mask ──</span>
+<span class="good">✅ clip-path (Composite in Chrome)</span>
+<span class="c">// clip-path: inset(0 50% 0 0) → progressively reveals</span></pre>
+
+    <h3>The "expand" pattern without Layout</h3>
+    <pre class="code"><span class="c">// Expand an element on click WITHOUT triggering Layout</span>
+
+<span class="bad">// ❌ Layout — modifies width/height</span>
+el.animate(
+  { width: ['100px', '400px'], height: ['100px', '400px'] },
+  { duration: 300 },
+);
+
+<span class="good">// ✅ Composite — the element is already 400x400, we start from scale(0.25)</span>
+<span class="c">// 1. The element has its final size from the start (in CSS)</span>
+<span class="c">// 2. It's shrunk with transform: scale(0.25)</span>
+<span class="c">// 3. We animate scale(0.25) → scale(1)</span>
+el.animate(
+  { transform: ['scale(0.25)', 'scale(1)'] },
+  { duration: 300, fill: 'forwards' },
+);
+
+<span class="c">// Technique used by Google (Material Design) for menus,</span>
+<span class="c">// modals, FAB expand...</span>
+<span class="c">// The size in the flow NEVER changes → 0 Layout</span></pre>
+
+    <h3>The "FLIP" pattern (First, Last, Invert, Play)</h3>
+    <pre class="code"><span class="c">// FLIP: animate a layout change WITHOUT animating the layout</span>
+<span class="c">// Idea: let the layout happen, then "cheat" with transform</span>
+
+<span class="c">// 1. FIRST — measure the current position</span>
+const first = el.getBoundingClientRect();
+
+<span class="c">// 2. LAST — apply the layout change (instant)</span>
+el.classList.add('expanded');  <span class="c">// the layout changes immediately</span>
+const last = el.getBoundingClientRect();
+
+<span class="c">// 3. INVERT — calculate the delta and "undo" visually</span>
+const deltaX = first.left - last.left;
+const deltaY = first.top - last.top;
+const deltaW = first.width / last.width;
+const deltaH = first.height / last.height;
+
+<span class="c">// Apply the inverse → the element APPEARS to be at its old position</span>
+el.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${deltaW}, ${deltaH})`;
+el.style.transformOrigin = 'top left';
+
+<span class="c">// 4. PLAY — animate to the final position (which is the real position)</span>
+el.animate(
+  { transform: ['translate(${deltaX}px, ${deltaY}px) scale(${deltaW}, ${deltaH})', 'none'] },
+  { duration: 300, easing: 'ease-out' },
+);
+
+<span class="c">// Result: the user sees a smooth animation</span>
+<span class="c">// But the layout only changed ONCE (not every frame)</span>
+<span class="c">// The rest is pure Composite!</span></pre>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- 8. SUMMARY                                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="section" style="border-color:#7c3aed;">
+    <h2 style="color:#c4b5fd;">8. Summary — the golden rules</h2>
+
+    <pre class="code"><span class="c">// ── The 5 golden rules of performant animations ──</span>
+
+<span class="good">// 1. Only animate transform and opacity</span>
+<span class="c">//    These are the only 100% Composite properties</span>
+<span class="c">//    Everything else costs more</span>
+
+<span class="good">// 2. Use WAAPI instead of manual JS</span>
+<span class="c">//    WAAPI allows the browser to send the animation to the compositor</span>
+<span class="c">//    CSS animations are also on the compositor</span>
+<span class="c">//    el.style.transform in a rAF → main thread!</span>
+
+<span class="good">// 3. Avoid READING layout while WRITING</span>
+<span class="c">//    Separate reads (getBoundingClientRect) from writes (.style)</span>
+<span class="c">//    Use requestAnimationFrame to batch writes</span>
+
+<span class="good">// 4. Use will-change sparingly</span>
+<span class="c">//    Only on elements that will be animated</span>
+<span class="c">//    Remove it when the animation is done</span>
+<span class="c">//    WAAPI does this automatically</span>
+
+<span class="good">// 5. Prefer ScrollTimeline/ViewTimeline over rAF</span>
+<span class="c">//    They send the animation to the compositor</span>
+<span class="c">//    rAF + scroll listener = main thread every frame</span>
+
+<span class="c">// ── Priority of choice ──</span>
+<span class="c">// 1. CSS animation/transition (simplest)</span>
+<span class="c">// 2. WAAPI (programmatic control)</span>
+<span class="c">// 3. ViewTimeline / ScrollTimeline (scroll-driven)</span>
+<span class="c">// 4. rAF (last resort, for textContent/Canvas)</span></pre>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// FPS Counter
+// ════════════════════════════════════════
+const fpsDisplay = document.getElementById('fpsDisplay');
+let frameCount = 0;
+let lastTime = performance.now();
+
+function updateFPS() {
+  frameCount++;
+  const now = performance.now();
+  if (now - lastTime >= 500) {
+    const fps = Math.round(frameCount / ((now - lastTime) / 1000));
+    fpsDisplay.textContent = fps;
+    fpsDisplay.style.color = fps >= 55 ? '#4ade80' : fps >= 30 ? '#fbbf24' : '#f87171';
+    frameCount = 0;
+    lastTime = now;
+  }
+  requestAnimationFrame(updateFPS);
+}
+updateFPS();
+
+// ════════════════════════════════════════
+// Demo 3A: Grid comparison — Composite (transform) vs Layout (left rAF)
+// ════════════════════════════════════════
+const GRID_COUNT = 100;
+const gridComposite = document.getElementById('gridComposite');
+const gridLayout = document.getElementById('gridLayout');
+let gridCompositeAnims = [];
+let gridLayoutRAF = null;
+let gridCompositeBoxes = [];
+let gridLayoutBoxes = [];
+let isGridCompositeRunning = false;
+let isGridLayoutRunning = false;
+
+// Create 100 rainbow boxes
+for (let i = 0; i < GRID_COUNT; i++) {
+  const hue = (i / GRID_COUNT) * 360;
+  const color = `hsl(${hue}, 70%, 50%)`;
+
+  const boxC = document.createElement('div');
+  boxC.style.cssText = `width:20px;height:20px;border-radius:4px;background:${color};flex-shrink:0;`;
+  gridComposite.appendChild(boxC);
+  gridCompositeBoxes.push(boxC);
+
+  const boxL = document.createElement('div');
+  boxL.style.cssText = `width:20px;height:20px;border-radius:4px;background:${color};flex-shrink:0;position:relative;`;
+  gridLayout.appendChild(boxL);
+  gridLayoutBoxes.push(boxL);
+}
+
+const GRID_PERIOD = 1200;
+const GRID_AMPLITUDE = 40;
+const GRID_SPEED = Math.PI * 2 / GRID_PERIOD;
+
+// Toggle button active style
+function setToggleActive(btnId, active) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.style.boxShadow = active ? '0 0 12px rgba(255,255,255,0.3)' : 'none';
+  btn.style.borderWidth = active ? '2px' : '1px';
+}
+
+function startGridComposite() {
+  stopGridComposite();
+  // duration = GRID_PERIOD/2 so alternate full cycle = GRID_PERIOD (matches sin wave)
+  gridCompositeBoxes.forEach((box) => {
+    gridCompositeAnims.push(
+      box.animate(
+        { transform: ['translateX(0)', `translateX(${GRID_AMPLITUDE}px)`] },
+        { duration: GRID_PERIOD / 2, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' },
+      )
+    );
+  });
+  isGridCompositeRunning = true;
+  setToggleActive('btnGridComposite', true);
+}
+
+function stopGridComposite() {
+  gridCompositeAnims.forEach(a => a.cancel());
+  gridCompositeAnims = [];
+  isGridCompositeRunning = false;
+  setToggleActive('btnGridComposite', false);
+}
+
+function startGridLayout() {
+  stopGridLayout();
+  function layoutFrame() {
+    const t = (Math.sin(performance.now() * GRID_SPEED) + 1) / 2;
+    const offset = t * GRID_AMPLITUDE;
+    for (let i = 0; i < gridLayoutBoxes.length; i++) {
+      gridLayoutBoxes[i].style.left = offset + 'px';
+    }
+    gridLayoutRAF = requestAnimationFrame(layoutFrame);
+  }
+  gridLayoutRAF = requestAnimationFrame(layoutFrame);
+  isGridLayoutRunning = true;
+  setToggleActive('btnGridLayout', true);
+}
+
+function stopGridLayout() {
+  if (gridLayoutRAF) {
+    cancelAnimationFrame(gridLayoutRAF);
+    gridLayoutRAF = null;
+  }
+  gridLayoutBoxes.forEach(b => { b.style.left = ''; });
+  isGridLayoutRunning = false;
+  setToggleActive('btnGridLayout', false);
+}
+
+function toggleGridComposite() {
+  isGridCompositeRunning ? stopGridComposite() : startGridComposite();
+}
+
+function toggleGridLayout() {
+  isGridLayoutRunning ? stopGridLayout() : startGridLayout();
+}
+
+function stopGridDemo() {
+  stopGridComposite();
+  stopGridLayout();
+}
+
+// ════════════════════════════════════════
+// Demo 3B: Paint comparison — Composite (opacity) vs Paint (box-shadow rAF)
+// ════════════════════════════════════════
+const PAINT_COUNT = 100;
+const gridOpacity = document.getElementById('gridOpacity');
+const gridShadow = document.getElementById('gridShadow');
+let paintCompositeAnims = [];
+let paintShadowRAF = null;
+let opacityBoxes = [];
+let shadowBoxes = [];
+let isPaintCompositeRunning = false;
+let isPaintShadowRunning = false;
+
+for (let i = 0; i < PAINT_COUNT; i++) {
+  const hue = (i / PAINT_COUNT) * 360;
+  const color = `hsl(${hue}, 70%, 50%)`;
+
+  const boxO = document.createElement('div');
+  boxO.style.cssText = `width:32px;height:32px;border-radius:6px;background:${color};flex-shrink:0;`;
+  gridOpacity.appendChild(boxO);
+  opacityBoxes.push(boxO);
+
+  const boxS = document.createElement('div');
+  boxS.style.cssText = `width:32px;height:32px;border-radius:6px;background:${color};flex-shrink:0;`;
+  boxS.dataset.hue = hue;
+  gridShadow.appendChild(boxS);
+  shadowBoxes.push(boxS);
+}
+
+const PAINT_PERIOD = 1200;
+const PAINT_ANIM_SPEED = Math.PI * 2 / PAINT_PERIOD;
+
+function startPaintComposite() {
+  stopPaintComposite();
+  opacityBoxes.forEach((box, i) => {
+    const hue = (i / PAINT_COUNT) * 360;
+    box.style.boxShadow = `0 0 30px 12px hsla(${hue},70%,50%,0.7), inset 0 0 10px rgba(255,255,255,0.3)`;
+    paintCompositeAnims.push(
+      box.animate(
+        { opacity: [1, 0.1, 1] },
+        { duration: PAINT_PERIOD, iterations: Infinity },
+      )
+    );
+  });
+  isPaintCompositeRunning = true;
+  setToggleActive('btnPaintComposite', true);
+}
+
+function stopPaintComposite() {
+  paintCompositeAnims.forEach(a => a.cancel());
+  paintCompositeAnims = [];
+  opacityBoxes.forEach(b => { b.style.boxShadow = ''; });
+  isPaintCompositeRunning = false;
+  setToggleActive('btnPaintComposite', false);
+}
+
+function startPaintShadow() {
+  stopPaintShadow();
+  function shadowFrame() {
+    const now = performance.now();
+    const t = (Math.sin(now * PAINT_ANIM_SPEED) + 1) / 2;
+    for (let i = 0; i < shadowBoxes.length; i++) {
+      const hue = shadowBoxes[i].dataset.hue;
+      const blur = 2 + t * 30;
+      const spread = t * 12;
+      const alpha = (0.07 + t * 0.7).toFixed(2);
+      const inBlur = 2 + t * 10;
+      shadowBoxes[i].style.boxShadow =
+        `0 0 ${blur.toFixed(1)}px ${spread.toFixed(1)}px hsla(${hue},70%,50%,${alpha}), inset 0 0 ${inBlur.toFixed(1)}px rgba(255,255,255,${(t * 0.3).toFixed(2)})`;
+    }
+    paintShadowRAF = requestAnimationFrame(shadowFrame);
+  }
+  paintShadowRAF = requestAnimationFrame(shadowFrame);
+  isPaintShadowRunning = true;
+  setToggleActive('btnPaintShadow', true);
+}
+
+function stopPaintShadow() {
+  if (paintShadowRAF) {
+    cancelAnimationFrame(paintShadowRAF);
+    paintShadowRAF = null;
+  }
+  shadowBoxes.forEach(b => { b.style.boxShadow = ''; });
+  isPaintShadowRunning = false;
+  setToggleActive('btnPaintShadow', false);
+}
+
+function togglePaintComposite() {
+  isPaintCompositeRunning ? stopPaintComposite() : startPaintComposite();
+}
+
+function togglePaintShadow() {
+  isPaintShadowRunning ? stopPaintShadow() : startPaintShadow();
+}
+
+function stopPaintDemo() {
+  stopPaintComposite();
+  stopPaintShadow();
+}
+
+// ════════════════════════════════════════
+// Demo 5: Layer 3D view
+// ════════════════════════════════════════
+let layersExploded = false;
+function toggleLayerView() {
+  layersExploded = !layersExploded;
+  const bg = document.getElementById('layerBg');
+  const fixed = document.getElementById('layerFixed');
+  const anim = document.getElementById('layerAnim');
+
+  const stack = document.getElementById('layerStack');
+  if (layersExploded) {
+    stack.style.perspective = '500px';
+    bg.style.transform = 'rotateY(30deg) rotateX(12deg) translateZ(0px)';
+    fixed.style.transform = 'rotateY(30deg) rotateX(12deg) translateZ(60px)';
+    anim.style.transform = 'rotateY(30deg) rotateX(12deg) translateZ(120px)';
+  } else {
+    stack.style.perspective = '600px';
+    bg.style.transform = '';
+    fixed.style.transform = '';
+    anim.style.transform = '';
+  }
+}
+
+// ════════════════════════════════════════
+// Demo 6: Stress test
+// ════════════════════════════════════════
+const STRESS_COUNT = 500;
+const stressContainer = document.getElementById('stressContainer');
+let stressAnims = [];
+let stressRAF = null;
+let stressBoxes = [];
+let stressParams = [];
+
+// Pre-compute shared motion parameters (same for composite & layout)
+function initStressParams() {
+  stressParams = [];
+  for (let i = 0; i < STRESS_COUNT; i++) {
+    const angle = (i / STRESS_COUNT) * Math.PI * 2;
+    const radius = 40 + (((i * 7 + 13) % 100) / 100) * 60;
+    stressParams.push({
+      startX: ((i * 17 + 3) % 90),
+      startY: ((i * 13 + 7) % 85),
+      dx: Math.cos(angle) * radius,
+      dy: Math.sin(angle) * radius,
+      period: 1500 + ((i * 11 + 5) % 100) / 100 * 1000,
+    });
+  }
+}
+initStressParams();
+
+function createStressBoxes() {
+  clearStressBoxes();
+  for (let i = 0; i < STRESS_COUNT; i++) {
+    const box = document.createElement('div');
+    box.className = 'stress-box';
+    const hue = (i / STRESS_COUNT) * 360;
+    box.style.background = `hsl(${hue}, 70%, 50%)`;
+    box.style.left = `${stressParams[i].startX}%`;
+    box.style.top = `${stressParams[i].startY}%`;
+    stressContainer.appendChild(box);
+    stressBoxes.push(box);
+  }
+}
+
+function clearStressBoxes() {
+  stopStress();
+  stressBoxes.forEach(b => b.remove());
+  stressBoxes = [];
+}
+
+function runStress(mode) {
+  createStressBoxes();
+
+  if (mode === 'composite') {
+    // WAAPI transform — alternate so duration = half-period for matching speed
+    stressBoxes.forEach((box, i) => {
+      const p = stressParams[i];
+      stressAnims.push(
+        box.animate(
+          { transform: ['translate(0, 0)', `translate(${p.dx}px, ${p.dy}px)`] },
+          {
+            duration: p.period / 2,
+            iterations: Infinity,
+            direction: 'alternate',
+            easing: 'ease-in-out',
+          },
+        )
+      );
+    });
+  } else {
+    // Layout mode — rAF with left/top, same motion via sin wave
+    const startTime = performance.now();
+    function frame() {
+      const now = performance.now() - startTime;
+      for (let i = 0; i < stressBoxes.length; i++) {
+        const p = stressParams[i];
+        const t = (Math.sin(now * Math.PI * 2 / p.period) + 1) / 2;
+        stressBoxes[i].style.left = `calc(${p.startX}% + ${t * p.dx}px)`;
+        stressBoxes[i].style.top = `calc(${p.startY}% + ${t * p.dy}px)`;
+      }
+      stressRAF = requestAnimationFrame(frame);
+    }
+    stressRAF = requestAnimationFrame(frame);
+  }
+}
+
+function stopStress() {
+  stressAnims.forEach(a => a.cancel());
+  stressAnims = [];
+  if (stressRAF) {
+    cancelAnimationFrame(stressRAF);
+    stressRAF = null;
+  }
+}
+</script>
+</body>
+</html>

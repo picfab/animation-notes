@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo — BAD: width/height/background-color</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+body {
+  height: 400vh;
+  background: #0a0a0a;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+.banner {
+  position: fixed; top: 0; left: 0; right: 0;
+  padding: 12px 24px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  z-index: 10;
+  text-align: center;
+}
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+.info {
+  position: fixed; bottom: 20px; left: 20px;
+  font-size: 13px; opacity: .6; z-index: 10;
+}
+.scene {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+}
+.container {
+  width: 606px;
+  height: 80px;
+  border: 2px solid #d1d5db;
+  border-radius: 40px;
+  background: #1a1a2e;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: #d1d5db;
+}
+.progress {
+  position: fixed; top: 52px; left: 20px;
+  font-size: 13px; opacity: .7; z-index: 10;
+  font-variant-numeric: tabular-nums;
+}
+</style>
+</head>
+<body>
+
+<div class="banner">
+  BAD — Animates <code>width</code> <code>height</code> <code>background-color</code> → Layout + Paint every frame
+</div>
+
+<div class="progress">Scroll: 0%</div>
+<div class="info">Scroll to animate — Open DevTools → Performance / Paint flashing</div>
+
+<div class="scene">
+  <div class="container">
+    <div class="circle"></div>
+  </div>
+</div>
+
+<script>
+const container = document.querySelector('.container');
+const circle = document.querySelector('.circle');
+const progressEl = document.querySelector('.progress');
+
+const INITIAL_W = 606, INITIAL_H = 80, FINAL_W = 1248, FINAL_H = 600;
+const CIRCLE_INITIAL = 56, CIRCLE_FINAL = 900;
+const COLOR_FROM = [209, 213, 219]; // #d1d5db
+const COLOR_TO = [58, 40, 153];     // #3A2899
+const BG_FROM = [26, 26, 46];       // #1a1a2e
+const BG_TO = [58, 40, 153];        // #3A2899
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function rgbStr(from, to, t) {
+  return `rgb(${Math.round(lerp(from[0],to[0],t))},${Math.round(lerp(from[1],to[1],t))},${Math.round(lerp(from[2],to[2],t))})`;
+}
+
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    const maxScroll = document.body.scrollHeight - window.innerHeight;
+    const t = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    progressEl.textContent = `Scroll: ${Math.round(t * 100)}%`;
+
+    // BAD: these trigger Layout recalculation every frame
+    container.style.width = `${lerp(INITIAL_W, FINAL_W, t)}px`;
+    container.style.height = `${lerp(INITIAL_H, FINAL_H, t)}px`;
+    container.style.borderRadius = `${lerp(40, 24, t)}px`;
+    container.style.borderColor = rgbStr(COLOR_FROM, COLOR_TO, t);
+
+    // BAD: width/height on the circle triggers Layout
+    circle.style.width = `${lerp(CIRCLE_INITIAL, CIRCLE_FINAL, t)}px`;
+    circle.style.height = `${lerp(CIRCLE_INITIAL, CIRCLE_FINAL, t)}px`;
+
+    // BAD: background-color triggers Paint
+    circle.style.backgroundColor = rgbStr(COLOR_FROM, COLOR_TO, t);
+    container.style.backgroundColor = rgbStr(BG_FROM, BG_TO, t);
+
+    ticking = false;
+  });
+}, { passive: true });
+</script>
+</body>
+</html>

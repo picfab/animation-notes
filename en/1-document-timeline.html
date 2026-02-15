@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo 1 — DocumentTimeline (time)</title>
+<style>
+* { margin: 0; box-sizing: border-box; }
+.topnav {
+  position: fixed; top: 0; right: 0; z-index: 100;
+  display: flex; gap: 8px; padding: 6px 16px;
+}
+.topnav a {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px;
+  font-weight: 600; text-decoration: none; border: 1px solid #444;
+  background: #1a1a2e; color: #ccc; transition: background 0.2s;
+}
+.topnav a:hover { background: #2a2a4a; }
+.topnav .lang { background: #4c1d95; border-color: #7c3aed; color: #c4b5fd; }
+.topnav .lang:hover { background: #5b21b6; }
+body { background: #0a0a0a; color: #e5e5e5; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; gap: 32px; }
+
+.banner { padding: 12px 24px; background: #2563eb; color: #fff; font-weight: 700; font-size: 14px; border-radius: 8px; text-align: center; max-width: 800px; width: 100%; }
+.banner code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 4px; }
+
+.section {
+  max-width: 700px; width: 100%; background: #1a1a2e; border: 1px solid #333;
+  border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 16px;
+}
+.section h2 { color: #60a5fa; font-size: 18px; }
+.section h3 { color: #93c5fd; font-size: 15px; }
+.section p { line-height: 1.7; font-size: 14px; color: #ccc; }
+.section .key { color: #fbbf24; font-weight: 600; }
+
+pre.code {
+  background: #111; border: 1px solid #333; border-radius: 8px;
+  padding: 16px; font-size: 12px; color: #93c5fd; overflow-x: auto;
+  line-height: 1.6; margin: 0;
+}
+pre.code .c { color: #555; }
+pre.code .h { color: #fbbf24; }
+
+.track {
+  width: 100%; height: 80px; background: #111; border-radius: 12px;
+  position: relative; overflow: hidden; border: 1px solid #333;
+}
+.ball {
+  width: 60px; height: 60px; border-radius: 50%;
+  background: #8b5cf6; position: absolute; top: 10px; left: 0;
+}
+.controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.controls button {
+  padding: 6px 14px; border: 1px solid #555; border-radius: 6px;
+  background: #111; color: #e5e5e5; cursor: pointer; font-size: 13px;
+}
+.controls button:hover { background: #2a2a4a; }
+.info { font-size: 12px; color: #888; font-variant-numeric: tabular-nums; }
+
+.demo-row { display: flex; gap: 16px; align-items: center; }
+.demo-box {
+  width: 60px; height: 60px; border-radius: 12px; flex-shrink: 0;
+}
+.demo-row-label { font-size: 13px; color: #aaa; }
+
+.fill-track { display: flex; gap: 12px; margin-top: 8px; }
+.fill-box {
+  flex: 1; height: 50px; border-radius: 8px; border: 1px solid #333;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: #888;
+}
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="index.html">Contents</a>
+  <a href="../1-document-timeline.html" class="lang">FR</a>
+</nav>
+
+<div class="banner">
+  Demo 1 — <code>DocumentTimeline</code>: time drives the animation
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- DEMO 1: Basic animation + controls -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="section">
+  <h2>1. Basic animation + controls</h2>
+  <p>
+    <code>element.animate()</code> returns an <span class="key">Animation</span>
+    object with play, pause, reverse, cancel and playbackRate.
+  </p>
+
+  <div class="track"><div class="ball" id="ball1"></div></div>
+  <div class="info" id="info1">State: idle</div>
+  <div class="controls">
+    <button onclick="anim1.play()">play()</button>
+    <button onclick="anim1.pause()">pause()</button>
+    <button onclick="anim1.reverse()">reverse()</button>
+    <button onclick="anim1.cancel()">cancel()</button>
+    <button onclick="anim1.playbackRate=0.3">0.3x</button>
+    <button onclick="anim1.playbackRate=1">1x</button>
+    <button onclick="anim1.playbackRate=3">3x</button>
+  </div>
+
+  <pre class="code"><span class="c">// Create an animation — DocumentTimeline is implicit</span>
+const anim = ball.animate(
+  [
+    { transform: 'translateX(0)',     background: '#8b5cf6' },
+    { transform: 'translateX(600px)', background: '#ec4899', <span class="h">offset: 0.5</span> },
+    { transform: 'translateX(0)',     background: '#8b5cf6' },
+  ],
+  {
+    <span class="h">duration: 2000,</span>         <span class="c">// 2 seconds — TIME controls the progress</span>
+    easing: 'ease-in-out',
+    <span class="h">iterations: Infinity,</span>   <span class="c">// infinite loop</span>
+    <span class="c">// timeline: document.timeline  ← implicit, this is the default</span>
+  },
+);
+
+<span class="c">// Programmatic control:</span>
+anim.play();              <span class="c">// start or resume</span>
+anim.pause();             <span class="c">// pause</span>
+anim.reverse();           <span class="c">// reverse direction</span>
+anim.cancel();            <span class="c">// cancel everything, clear visual effects</span>
+anim.playbackRate = 3;    <span class="c">// change speed (no jump)</span>
+anim.playState;           <span class="c">// 'running' | 'paused' | 'idle' | 'finished'</span>
+anim.currentTime;         <span class="c">// current time in ms</span></pre>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- DEMO 2: One-shot with onfinish -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="section">
+  <h2>2. One-shot animation + onfinish</h2>
+  <p>
+    An animation that plays <span class="key">once</span>, then runs
+    code at the end via <code>onfinish</code>. No need for <code>transitionend</code>.
+  </p>
+
+  <div class="demo-row">
+    <div class="demo-box" id="box2" style="background:#8b5cf6;"></div>
+    <div class="demo-row-label" id="label2">Click to animate →</div>
+    <button onclick="runOneShot()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">Animate</button>
+  </div>
+
+  <pre class="code"><span class="c">// One-shot animation (1 iteration by default)</span>
+const anim = box.animate(
+  [
+    { transform: 'scale(1) rotate(0deg)',   background: '#8b5cf6' },
+    { transform: 'scale(1.5) rotate(180deg)', background: '#ec4899' },
+    { transform: 'scale(1) rotate(360deg)', background: '#8b5cf6' },
+  ],
+  { duration: 800, easing: 'ease-in-out' },
+);
+
+<span class="c">// Callback when the animation finishes:</span>
+<span class="h">anim.onfinish = () => {</span>
+  console.log('Done!');
+<span class="h">};</span>
+
+<span class="c">// Alternative with Promise:</span>
+<span class="h">await anim.finished;</span>
+console.log('Done!');</pre>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- DEMO 3: Fill modes -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="section">
+  <h2>3. Fill modes — what happens before/after?</h2>
+  <p>
+    <code>fill</code> controls whether the animation <span class="key">maintains</span> its values
+    before start (<code>backwards</code>) and/or after end (<code>forwards</code>).
+  </p>
+
+  <div class="fill-track">
+    <div class="fill-box" id="fillNone" style="background:#333;">none</div>
+    <div class="fill-box" id="fillForwards" style="background:#333;">forwards</div>
+    <div class="fill-box" id="fillBackwards" style="background:#333;">backwards</div>
+    <div class="fill-box" id="fillBoth" style="background:#333;">both</div>
+  </div>
+  <button onclick="runFillDemo()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;align-self:flex-start;">Animate all 4 (with 1s delay)</button>
+
+  <pre class="code"><span class="c">// fill: 'none' (default) — returns to initial state after animation</span>
+el.animate(kf, { duration: 500, <span class="h">fill: 'none'</span> });
+
+<span class="c">// fill: 'forwards' — keeps the LAST keyframe values</span>
+<span class="c">// ⚠️ The animation stays active in the CSS cascade!</span>
+el.animate(kf, { duration: 500, <span class="h">fill: 'forwards'</span> });
+
+<span class="c">// fill: 'backwards' — applies the FIRST keyframe during the delay</span>
+el.animate(kf, { duration: 500, delay: 1000, <span class="h">fill: 'backwards'</span> });
+
+<span class="c">// fill: 'both' — backwards + forwards</span>
+el.animate(kf, { duration: 500, delay: 1000, <span class="h">fill: 'both'</span> });
+
+<span class="c">// ──────────────────────────────────────────────────────</span>
+<span class="c">// BEFORE        DURING        AFTER</span>
+<span class="c">// none:       default → animated → default  (reverts)</span>
+<span class="c">// forwards:   default → animated → animated (stays)</span>
+<span class="c">// backwards:  animated → animated → default (pre-applies)</span>
+<span class="c">// both:       animated → animated → animated (both)</span></pre>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- DEMO 4: commitStyles (the right pattern) -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="section">
+  <h2>4. commitStyles — persist without fill</h2>
+  <p>
+    <code>fill: 'forwards'</code> keeps the animation active in the CSS cascade.
+    To <span class="key">properly persist the final state</span>, use
+    <code>commitStyles()</code> + <code>cancel()</code>.
+  </p>
+
+  <div class="demo-row">
+    <div class="demo-box" id="box4" style="background:#8b5cf6;"></div>
+    <div class="demo-row-label" id="label4">Each click moves +100px (cumulative)</div>
+    <button onclick="runCommit()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">+100px</button>
+  </div>
+
+  <pre class="code"><span class="c">// ❌ Bad pattern — animation stays active, blocks CSS</span>
+el.animate(
+  { transform: 'translateX(100px)' },
+  { duration: 300, <span class="h">fill: 'forwards'</span> },
+);
+
+<span class="c">// ✅ Good pattern — persists as inline style, frees the animation</span>
+const anim = el.animate(
+  { transform: 'translateX(100px)' },
+  { duration: 300, fill: 'forwards' },
+);
+
+anim.onfinish = () => {
+  <span class="h">anim.commitStyles();</span>  <span class="c">// writes final value as inline style</span>
+  <span class="h">anim.cancel();</span>        <span class="c">// frees the animation from the cascade</span>
+};</pre>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- DEMO 5: Chaining with finished -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="section">
+  <h2>5. Chaining animations with await</h2>
+  <p>
+    <code>anim.finished</code> is a <span class="key">Promise</span> — you can
+    chain sequential animations with <code>async/await</code>.
+  </p>
+
+  <div class="demo-row">
+    <div class="demo-box" id="box5" style="background:#8b5cf6;"></div>
+    <button onclick="runChain()" style="padding:8px 16px;border:1px solid #555;border-radius:6px;background:#111;color:#e5e5e5;cursor:pointer;">Run sequence</button>
+  </div>
+
+  <pre class="code"><span class="c">// Sequence: scale → rotate → fade</span>
+async function runSequence(el) {
+  <span class="c">// Step 1: grow</span>
+  const a1 = el.animate(
+    { transform: ['scale(1)', 'scale(1.5)'] },
+    { duration: 400, easing: 'ease-out', fill: 'forwards' },
+  );
+  <span class="h">await a1.finished;</span>     <span class="c">// wait for end</span>
+
+  <span class="c">// Step 2: rotate</span>
+  const a2 = el.animate(
+    { transform: ['scale(1.5)', 'scale(1.5) rotate(360deg)'] },
+    { duration: 600, easing: 'ease-in-out', fill: 'forwards' },
+  );
+  <span class="h">await a2.finished;</span>
+
+  <span class="c">// Step 3: return</span>
+  const a3 = el.animate(
+    { transform: ['scale(1.5) rotate(360deg)', 'scale(1) rotate(0deg)'] },
+    { duration: 400, easing: 'ease-in', fill: 'forwards' },
+  );
+  <span class="h">await a3.finished;</span>
+
+  <span class="c">// Clean up all fill animations</span>
+  el.getAnimations().forEach(a => a.cancel());
+}</pre>
+</div>
+
+<script>
+// ── Demo 1: Basic animation ──
+const ball1 = document.getElementById('ball1');
+const info1 = document.getElementById('info1');
+const anim1 = ball1.animate(
+  [
+    { transform: 'translateX(0)', background: '#8b5cf6' },
+    { transform: 'translateX(600px)', background: '#ec4899', offset: 0.5 },
+    { transform: 'translateX(0)', background: '#8b5cf6' },
+  ],
+  { duration: 2000, easing: 'ease-in-out', iterations: Infinity },
+);
+anim1.pause();
+
+function updateInfo() {
+  const time = anim1.currentTime != null ? Math.round(anim1.currentTime) : '—';
+  info1.textContent = `State: ${anim1.playState} | Time: ${time}ms | Speed: ${anim1.playbackRate}x`;
+  requestAnimationFrame(updateInfo);
+}
+updateInfo();
+
+// ── Demo 2: One-shot ──
+function runOneShot() {
+  const box = document.getElementById('box2');
+  const label = document.getElementById('label2');
+  const a = box.animate(
+    [
+      { transform: 'scale(1) rotate(0deg)', background: '#8b5cf6' },
+      { transform: 'scale(1.5) rotate(180deg)', background: '#ec4899' },
+      { transform: 'scale(1) rotate(360deg)', background: '#8b5cf6' },
+    ],
+    { duration: 800, easing: 'ease-in-out' },
+  );
+  label.textContent = 'Running...';
+  a.onfinish = () => { label.textContent = 'onfinish called!'; };
+}
+
+// ── Demo 3: Fill modes ──
+function runFillDemo() {
+  const kf = [{ background: '#8b5cf6', transform: 'scale(1)' }, { background: '#ec4899', transform: 'scale(1.2)' }];
+
+  document.getElementById('fillNone').animate(kf, { duration: 500, delay: 1000, fill: 'none' });
+  document.getElementById('fillForwards').animate(kf, { duration: 500, delay: 1000, fill: 'forwards' });
+  document.getElementById('fillBackwards').animate(kf, { duration: 500, delay: 1000, fill: 'backwards' });
+  document.getElementById('fillBoth').animate(kf, { duration: 500, delay: 1000, fill: 'both' });
+}
+
+// ── Demo 4: commitStyles ──
+let commitOffset = 0;
+function runCommit() {
+  const box = document.getElementById('box4');
+  commitOffset += 100;
+  const a = box.animate(
+    { transform: `translateX(${commitOffset}px)` },
+    { duration: 300, easing: 'ease-out', fill: 'forwards' },
+  );
+  a.onfinish = () => {
+    a.commitStyles();
+    a.cancel();
+  };
+}
+
+// ── Demo 5: Chain ──
+async function runChain() {
+  const el = document.getElementById('box5');
+  el.getAnimations().forEach(a => a.cancel());
+
+  const a1 = el.animate(
+    { transform: ['scale(1)', 'scale(1.5)'], background: ['#8b5cf6', '#ec4899'] },
+    { duration: 400, easing: 'ease-out', fill: 'forwards' },
+  );
+  await a1.finished;
+
+  const a2 = el.animate(
+    { transform: ['scale(1.5)', 'scale(1.5) rotate(360deg)'] },
+    { duration: 600, easing: 'ease-in-out', fill: 'forwards' },
+  );
+  await a2.finished;
+
+  const a3 = el.animate(
+    { transform: ['scale(1.5) rotate(360deg)', 'scale(1) rotate(0deg)'], background: ['#ec4899', '#8b5cf6'] },
+    { duration: 400, easing: 'ease-in', fill: 'forwards' },
+  );
+  await a3.finished;
+
+  el.getAnimations().forEach(a => a.cancel());
+}
+</script>
+</body>
+</html>
